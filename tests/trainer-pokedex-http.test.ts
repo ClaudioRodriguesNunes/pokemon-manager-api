@@ -6,12 +6,18 @@ import { AddressInfo } from 'node:net';
 import { Prisma } from '@prisma/client';
 import { CapturePokemonUseCase } from '../src/application/use-cases/capture-pokemon.js';
 import { CreateTrainerUseCase } from '../src/application/use-cases/create-trainer.js';
+import { CreatePokemonUseCase } from '../src/application/use-cases/create-pokemon.js';
+import { DeletePokemonUseCase } from '../src/application/use-cases/delete-pokemon.js';
 import { FindPokemonByNameUseCase } from '../src/application/use-cases/find-pokemon-by-name.js';
+import { GetPokemonByIdUseCase } from '../src/application/use-cases/get-pokemon-by-id.js';
 import { GetTrainerCaptureHistoryUseCase } from '../src/application/use-cases/get-trainer-capture-history.js';
 import { GetActiveTeamUseCase } from '../src/application/use-cases/get-active-team.js';
+import { GetPokemonStatsUseCase } from '../src/application/use-cases/get-pokemon-stats.js';
+import { ListPokemonsUseCase } from '../src/application/use-cases/list-pokemons.js';
 import { ListTrainersUseCase } from '../src/application/use-cases/list-trainers.js';
 import { ReleasePokemonCaptureUseCase } from '../src/application/use-cases/release-pokemon-capture.js';
 import { SearchTrainersByNameUseCase } from '../src/application/use-cases/search-trainers-by-name.js';
+import { UpdatePokemonUseCase } from '../src/application/use-cases/update-pokemon.js';
 import {
   CreatePokemonCaptureProps,
   PokemonCapture,
@@ -25,7 +31,10 @@ import {
 } from '../src/domain/gateways/poke-api-gateway.js';
 import { IPokemonCaptureRepository } from '../src/domain/repositories/pokemon-capture-repository.js';
 import { ITrainerRepository } from '../src/domain/repositories/trainer-repository.js';
+import { InMemoryPokemonRepository } from '../src/infrastructure/database/in-memory/in-memory-pokemon-repository.js';
+import { InMemoryPokemonGateway } from '../src/infrastructure/gateways/in-memory-pokemon-gateway.js';
 import { PokedexController } from '../src/infrastructure/http/controllers/pokedex-controller.js';
+import { PokemonController } from '../src/infrastructure/http/controllers/pokemon-controller.js';
 import { TrainerController } from '../src/infrastructure/http/controllers/trainer-controller.js';
 import { createApp } from '../src/main/app.js';
 
@@ -151,6 +160,15 @@ class GatewayStub implements IPokeApiGateway {
 const trainers = new TrainerRepositoryStub();
 const captures = new CaptureRepositoryStub();
 const gateway = new GatewayStub();
+const pokemons = new InMemoryPokemonRepository();
+const pokemonController = new PokemonController(
+  new ListPokemonsUseCase(pokemons),
+  new GetPokemonByIdUseCase(pokemons),
+  new CreatePokemonUseCase(pokemons, new InMemoryPokemonGateway()),
+  new UpdatePokemonUseCase(pokemons),
+  new DeletePokemonUseCase(pokemons),
+  new GetPokemonStatsUseCase(pokemons),
+);
 const app = createApp({
   enableRequestLog: false,
   enableSwagger: false,
@@ -158,6 +176,7 @@ const app = createApp({
     pokedexController: new PokedexController(
       new FindPokemonByNameUseCase(gateway),
     ),
+    pokemonController,
     trainerController: new TrainerController(
       new CreateTrainerUseCase(trainers),
       new ListTrainersUseCase(trainers),
@@ -233,21 +252,59 @@ test('search maps missing and unavailable external Pokémon', async () => {
   gateway.mode = 'found';
 });
 
-test('legacy Pokemon CRUD routes are not exposed by the application', async () => {
-  const legacyRequests: Array<[string, RequestInit?]> = [
-    ['/api/v1/pokemons'],
-    ['/api/v1/pokemons?type=Electric'],
-    ['/api/v1/pokemons/stats'],
-    [`/api/v1/pokemons/${randomUUID()}`],
-    ['/api/v1/pokemons', json('POST', {})],
-    [`/api/v1/pokemons/${randomUUID()}`, json('PUT', {})],
-    [`/api/v1/pokemons/${randomUUID()}`, { method: 'DELETE' }],
-  ];
+test('Pokemon CRUD routes are exposed with validation, stats and not-found errors', async () => {
+  assert.deepEqual((await request('/api/v1/pokemons')).body, []);
+  assert.deepEqual((await request('/api/v1/pokemons/stats')).body, {
+    totalPokemons: 0,
+    typesCount: {},
+  });
 
-  for (const [path, init] of legacyRequests) {
-    const response = await fetch(`${baseUrl}${path}`, init);
-    assert.equal(response.status, 404, `${init?.method ?? 'GET'} ${path}`);
-  }
+  const input = {
+    name: 'Pikachu',
+    type: 'Electric',
+    hp: 35,
+    attack: 55,
+    defense: 40,
+  };
+  const created = await request('/api/v1/pokemons', json('POST', input));
+  assert.equal(created.status, 201);
+  const pokemonId = created.body.data.id as string;
+  assert.match(pokemonId, /^[0-9a-f-]{36}$/);
+
+  const listed = await request('/api/v1/pokemons?type=Electric');
+  assert.equal(listed.status, 200);
+  assert.equal(listed.body.length, 1);
+  assert.equal((await request(`/api/v1/pokemons/${pokemonId}`)).body.id, pokemonId);
+  assert.deepEqual((await request('/api/v1/pokemons/stats')).body, {
+    totalPokemons: 1,
+    typesCount: { Electric: 1 },
+  });
+
+  const updated = await request(
+    `/api/v1/pokemons/${pokemonId}`,
+    json('PUT', { ...input, name: 'Pikachu Updated', hp: 36 }),
+  );
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.data.name, 'Pikachu Updated');
+  assert.equal((await request('/api/v1/pokemons', json('POST', {}))).status, 400);
+  assert.equal((await request('/api/v1/pokemons?type=Unknown')).status, 400);
+
+  const missingId = randomUUID();
+  assert.equal((await request(`/api/v1/pokemons/${missingId}`)).status, 404);
+  assert.equal(
+    (await request(`/api/v1/pokemons/${missingId}`, json('PUT', input))).status,
+    404,
+  );
+
+  const deleted = await fetch(`${baseUrl}/api/v1/pokemons/${pokemonId}`, {
+    method: 'DELETE',
+  });
+  assert.equal(deleted.status, 204);
+  assert.equal(
+    (await fetch(`${baseUrl}/api/v1/pokemons/${pokemonId}`, { method: 'DELETE' }))
+      .status,
+    404,
+  );
 });
 
 test('trainer creation trims input, enforces unique normalized names and maps duplicate email', async () => {
@@ -322,6 +379,109 @@ test('lists trainers and searches case-insensitively without duplicate names', a
   ]) {
     assert.equal((await request(path)).status, 400);
   }
+});
+
+test('official trainer ID routes share capture and team rules with legacy name routes', async () => {
+  const suffix = randomUUID().slice(0, 8);
+  const createdTrainer = await request(
+    '/api/v1/trainers',
+    json('POST', {
+      name: `ID Route ${suffix}`,
+      age: 20,
+      city: 'Lavender',
+      email: `id-route-${suffix}@example.test`,
+    }),
+  );
+  assert.equal(createdTrainer.status, 201);
+  const trainer = createdTrainer.body.data as Trainer;
+
+  assert.deepEqual(
+    (await request(`/api/v1/trainers/${trainer.id}/team`)).body,
+    { success: true, data: [] },
+  );
+  assert.equal(
+    (await request('/api/v1/trainers/not-a-uuid/team')).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request(
+        '/api/v1/trainers/not-a-uuid/captures',
+        json('POST', { name: 'pikachu' }),
+      )
+    ).status,
+    400,
+  );
+
+  const unknownId = randomUUID();
+  assert.equal((await request(`/api/v1/trainers/${unknownId}/team`)).status, 404);
+  assert.equal(
+    (
+      await request(
+        `/api/v1/trainers/${unknownId}/captures`,
+        json('POST', { name: 'pikachu' }),
+      )
+    ).status,
+    404,
+  );
+  assert.equal(
+    (
+      await request(`/api/v1/trainers/${trainer.id}/captures`, json('POST', {}))
+    ).status,
+    400,
+  );
+
+  const capturedById = await request(
+    `/api/v1/trainers/${trainer.id}/captures`,
+    json('POST', { name: 'pikachu' }),
+  );
+  assert.equal(capturedById.status, 201);
+  assert.equal(capturedById.body.data.trainerId, trainer.id);
+  assert.equal(
+    (
+      await request(
+        `/api/v1/trainers/${trainer.id}/captures`,
+        json('POST', { name: 'pikachu' }),
+      )
+    ).status,
+    409,
+  );
+
+  const capturedByName = await request(
+    `/api/v1/trainers/by-name/${encodeURIComponent(trainer.name)}/captures`,
+    json('POST', { name: 'charmander' }),
+  );
+  assert.equal(capturedByName.status, 201);
+  const teamById = await request(`/api/v1/trainers/${trainer.id}/team`);
+  const teamByName = await request(
+    `/api/v1/trainers/by-name/${encodeURIComponent(trainer.name)}/team`,
+  );
+  assert.equal(teamById.status, 200);
+  assert.deepEqual(
+    teamById.body.data.map((capture: PokemonCapture) => capture.id).sort(),
+    teamByName.body.data.map((capture: PokemonCapture) => capture.id).sort(),
+  );
+
+  for (const name of ['id-fill-one', 'id-fill-two', 'id-fill-three', 'id-fill-four']) {
+    assert.equal(
+      (
+        await request(
+          `/api/v1/trainers/${trainer.id}/captures`,
+          json('POST', { name }),
+        )
+      ).status,
+      201,
+    );
+  }
+  assert.equal(
+    (
+      await request(
+        `/api/v1/trainers/by-name/${encodeURIComponent(trainer.name)}/captures`,
+        json('POST', { name: 'id-over-limit' }),
+      )
+    ).status,
+    409,
+  );
 });
 
 test('capture, team and history routes resolve the trainer only by name', async () => {
@@ -493,9 +653,5 @@ test('release by trainer and Pokémon names is idempotent and preserves the snap
   assert.equal(
     (await request(path, json('PATCH', { active: true }))).status,
     400,
-  );
-  assert.equal(
-    (await fetch(`${baseUrl}/api/v1/trainers/${owner.id}/captures`)).status,
-    404,
   );
 });

@@ -5,6 +5,7 @@ import {
   createTrainerSchema,
   emptyBodySchema,
   releaseCaptureByNameParamsSchema,
+  trainerIdParamsSchema,
   trainerNameParamsSchema,
   trainerSearchQuerySchema,
 } from '../validation/trainer-pokedex-schemas.js';
@@ -53,6 +54,44 @@ export function createTrainerRoutes(controller: TrainerController): Router {
     */
     return controller.create(req, res);
   });
+
+  routes.post(
+    '/:trainerId/captures',
+    validateRequest(trainerIdParamsSchema, 'params'),
+    validateRequest(capturePokemonSchema, 'body'),
+    (req, res) => {
+      /* #swagger.path = '/api/v1/trainers/{trainerId}/captures'
+         #swagger.tags = ['Treinadores']
+         #swagger.summary = 'Capturar Pokémon pelo ID do Treinador'
+         #swagger.parameters['trainerId'] = { in: 'path', required: true, type: 'string', format: 'uuid', example: '123e4567-e89b-42d3-a456-426614174000', description: 'UUID do Treinador' }
+         #swagger.requestBody = { required: true, content: { 'application/json': { schema: { type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string', example: 'pikachu' } } } } } }
+         #swagger.responses[201] = { description: 'Snapshot ativo persistido', content: { 'application/json': { schema: { type: 'object', properties: { success: { type: 'boolean', example: true }, data: { $ref: '#/components/schemas/Capture' } } } } } }
+         #swagger.responses[400] = { description: 'ID ou body inválido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[404] = { description: 'Treinador ou Pokémon não encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[409] = { description: 'Pokémon já capturado ou limite de seis Capturas ativas atingido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[500] = { description: 'Erro interno inesperado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[503] = { description: 'PokéAPI indisponível, timeout ou resposta inválida', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      */
+      return controller.captureById(req, res);
+    },
+  );
+
+  routes.get(
+    '/:trainerId/team',
+    validateRequest(trainerIdParamsSchema, 'params'),
+    (req, res) => {
+      /* #swagger.path = '/api/v1/trainers/{trainerId}/team'
+         #swagger.tags = ['Treinadores']
+         #swagger.summary = 'Consultar time pelo ID do Treinador'
+         #swagger.parameters['trainerId'] = { in: 'path', required: true, type: 'string', format: 'uuid', example: '123e4567-e89b-42d3-a456-426614174000', description: 'UUID do Treinador' }
+         #swagger.responses[200] = { description: 'Time ativo', content: { 'application/json': { schema: { type: 'object', properties: { success: { type: 'boolean', example: true }, data: { type: 'array', items: { $ref: '#/components/schemas/Capture' } } } } } } }
+         #swagger.responses[400] = { description: 'ID inválido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[404] = { description: 'Treinador não encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[500] = { description: 'Erro interno inesperado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+      */
+      return controller.teamById(req, res);
+    },
+  );
 
   routes.post(
     '/by-name/:trainerName/captures',

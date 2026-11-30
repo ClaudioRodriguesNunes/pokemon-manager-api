@@ -48,11 +48,27 @@ export class TrainerController {
     return res.status(201).json({ success: true, data: capture });
   }
 
+  async captureById(_req: Request, res: Response): Promise<Response> {
+    const { trainerId } = res.locals.validated.params as { trainerId: string };
+    const { name } = res.locals.validated.body as { name: string };
+    const capture = await this.capturePokemonUseCase.execute({
+      trainerId,
+      pokemonName: name,
+    });
+    return res.status(201).json({ success: true, data: capture });
+  }
+
   async team(_req: Request, res: Response): Promise<Response> {
     const { trainerName } = res.locals.validated.params as {
       trainerName: string;
     };
     const team = await this.getActiveTeamUseCase.execute({ trainerName });
+    return res.status(200).json({ success: true, data: team });
+  }
+
+  async teamById(_req: Request, res: Response): Promise<Response> {
+    const { trainerId } = res.locals.validated.params as { trainerId: string };
+    const team = await this.getActiveTeamUseCase.execute({ trainerId });
     return res.status(200).json({ success: true, data: team });
   }
 

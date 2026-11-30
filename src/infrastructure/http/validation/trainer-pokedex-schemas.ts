@@ -24,6 +24,12 @@ export const trainerNameParamsSchema = z
   .object({ trainerName: nonEmptyText('Nome do Treinador') })
   .strict();
 
+export const trainerIdParamsSchema = z
+  .object({
+    trainerId: z.string().uuid('ID do Treinador deve ser um UUID válido.'),
+  })
+  .strict();
+
 export const releaseCaptureByNameParamsSchema = z
   .object({
     trainerName: nonEmptyText('Nome do Treinador'),

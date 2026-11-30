@@ -18,6 +18,7 @@ export function createPokemonRoutes(
     validateRequest(listPokemonsQuerySchema, 'query'),
     (req, res) => {
       /*
+      #swagger.path = '/api/v1/pokemons'
       #swagger.tags = ['Pokemons']
       #swagger.summary = 'Lista os Pokémons'
       #swagger.description = 'Retorna todos os Pokémons cadastrados. Pode receber o tipo como filtro pela query string.'
@@ -49,6 +50,7 @@ export function createPokemonRoutes(
 
   pokemonRoutes.get('/stats', (req, res) => {
     /*
+      #swagger.path = '/api/v1/pokemons/stats'
       #swagger.tags = ['Pokemons']
       #swagger.summary = 'Consulta estatísticas do catálogo'
       #swagger.description = 'Retorna a quantidade total de Pokémons e a distribuição dos registros por tipo.'
@@ -70,6 +72,7 @@ export function createPokemonRoutes(
     validateRequest(pokemonIdSchema, 'params'),
     (req, res) => {
       /*
+      #swagger.path = '/api/v1/pokemons/{id}'
       #swagger.tags = ['Pokemons']
       #swagger.summary = 'Busca um Pokémon por ID'
       #swagger.description = 'Retorna o Pokémon correspondente ao identificador informado.'
@@ -120,6 +123,7 @@ export function createPokemonRoutes(
     validateRequest(createPokemonSchema, 'body'),
     (req, res) => {
       /*
+      #swagger.path = '/api/v1/pokemons'
       #swagger.tags = ['Pokemons']
       #swagger.summary = 'Cadastra um Pokémon'
       #swagger.description = 'Cria um novo Pokémon no catálogo.'
@@ -190,6 +194,7 @@ export function createPokemonRoutes(
     validateRequest(updatePokemonSchema, 'body'),
     (req, res) => {
       /*
+      #swagger.path = '/api/v1/pokemons/{id}'
       #swagger.tags = ['Pokemons']
       #swagger.summary = 'Atualiza um Pokémon'
       #swagger.description = 'Atualiza os dados do Pokémon identificado pelo ID informado.'
@@ -268,6 +273,7 @@ export function createPokemonRoutes(
     validateRequest(pokemonIdSchema, 'params'),
     (req, res) => {
       /*
+      #swagger.path = '/api/v1/pokemons/{id}'
       #swagger.tags = ['Pokemons']
       #swagger.summary = 'Exclui um Pokémon'
       #swagger.description = 'Remove do catálogo o Pokémon identificado pelo ID informado.'

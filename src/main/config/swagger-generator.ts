@@ -15,6 +15,7 @@ const doc = {
     },
   ],
   tags: [
+    { name: 'Pokemons', description: 'Catálogo local de Pokémons' },
     { name: 'Pokédex', description: 'Consulta direta à PokéAPI oficial' },
     {
       name: 'Treinadores',
@@ -22,6 +23,36 @@ const doc = {
     },
   ],
   definitions: {
+    Pokemon: {
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      name: 'Pikachu',
+      type: 'Electric',
+      hp: 35,
+      attack: 55,
+      defense: 40,
+      spriteUrl: 'https://example.test/pikachu.png',
+      baseExperience: 112,
+      height: 4,
+      weight: 60,
+    },
+    CreatePokemonDTO: {
+      name: 'Pikachu',
+      type: 'Electric',
+      hp: 35,
+      attack: 55,
+      defense: 40,
+    },
+    UpdatePokemonDTO: {
+      name: 'Pikachu',
+      type: 'Electric',
+      hp: 35,
+      attack: 55,
+      defense: 40,
+    },
+    PokemonStats: {
+      totalPokemons: 3,
+      typesCount: { Electric: 1, Fire: 1, Grass: 1 },
+    },
     PokemonSnapshot: {
       pokeApiId: 25,
       name: 'pikachu',
@@ -78,6 +109,7 @@ const doc = {
 
 const outputFile = path.resolve(__dirname, 'swagger-output.json');
 const endpointsFiles = [
+  path.resolve(__dirname, '../../infrastructure/http/routes/pokemon-routes.ts'),
   path.resolve(__dirname, '../../infrastructure/http/routes/pokedex-routes.ts'),
   path.resolve(__dirname, '../../infrastructure/http/routes/trainer-routes.ts'),
 ];

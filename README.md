@@ -21,21 +21,32 @@ A Entrega 2 adiciona persistência relacional com PostgreSQL e Prisma ORM, valid
 - gateway em memória com Pikachu, Charmander e Bulbasaur;
 - `USE_EXTERNAL_API=false` seleciona o gateway em memória. Essa opção evita a PokéAPI, mas o armazenamento continua sendo PostgreSQL via Prisma.
 
-### Consultas para demonstração da Entrega 2
+### Contratos HTTP — Entrega 2
 
-As operações de Captura, time, histórico e liberação usam nomes legíveis. Os UUIDs continuam internos no PostgreSQL, nas relações entre entidades e podem aparecer nas respostas JSON, mas não são exigidos nos parâmetros dessas rotas.
+`Trainer.id` (UUID) é a referência interna estável: é gerada pelo backend, persiste no PostgreSQL e é usada nas relações entre entidades. Os contratos oficiais para as operações novas de Captura e consulta de time usam esse identificador.
 
-O nome do Treinador é único após `trim` e conversão para minúsculas. A mesma normalização é aplicada aos nomes recebidos nas rotas. Um Treinador também não pode possuir duas Capturas do mesmo Pokémon: a combinação persistida `trainerId + pokeApiId` é única, mesmo depois de `active` mudar para `false`.
+| Status | Método | Endpoint | Finalidade |
+|---|---|---|---|
+| Oficial | `POST` | `/api/v1/trainers/:trainerId/captures` | capturar um Pokémon para o Treinador identificado por UUID |
+| Oficial | `GET` | `/api/v1/trainers/:trainerId/team` | consultar as Capturas ativas pelo UUID do Treinador |
+| Existente | `POST` | `/api/v1/trainers` | cadastrar Treinador e retornar seu UUID |
+| Existente | `GET` | `/api/v1/trainers` | listar Treinadores em ordem estável |
+| Existente | `GET` | `/api/v1/trainers/search?name={nome}` | pesquisar Treinadores por trecho do nome |
+| Compatibilidade transitória | `POST` | `/api/v1/trainers/by-name/:trainerName/captures` | capturar por nome normalizado do Treinador |
+| Compatibilidade transitória | `GET` | `/api/v1/trainers/by-name/:trainerName/team` | consultar Capturas ativas por nome normalizado |
+| Legado existente | `GET` | `/api/v1/trainers/by-name/:trainerName/captures` | consultar histórico completo, inclusive Capturas liberadas |
+| Legado existente | `PATCH` | `/api/v1/trainers/by-name/:trainerName/captures/by-name/:pokemonName/release` | liberar uma Captura sem exclusão física |
+| Existente | `GET` | `/api/v1/pokedex/search?name={nome}` | buscar um Pokémon na PokéAPI oficial |
+| Existente | `GET` | `/api/v1/pokemons` | listar o catálogo local; aceita `?type={tipo}` |
+| Existente | `GET` | `/api/v1/pokemons/stats` | consultar estatísticas do catálogo |
+| Existente | `GET` | `/api/v1/pokemons/:id` | buscar um Pokémon local por UUID |
+| Existente | `POST` | `/api/v1/pokemons` | cadastrar Pokémon no catálogo local |
+| Existente | `PUT` | `/api/v1/pokemons/:id` | atualizar Pokémon do catálogo local |
+| Existente | `DELETE` | `/api/v1/pokemons/:id` | excluir Pokémon do catálogo local |
 
-| Método | Endpoint | Finalidade |
-|---|---|---|
-| `GET` | `/api/v1/trainers` | listar Treinadores com seus UUIDs |
-| `POST` | `/api/v1/trainers/by-name/{trainerName}/captures` | capturar um Pokémon pelo nome do Treinador |
-| `GET` | `/api/v1/trainers/by-name/{trainerName}/team` | consultar somente Capturas ativas |
-| `GET` | `/api/v1/trainers/by-name/{trainerName}/captures` | consultar o histórico completo, incluindo Capturas liberadas |
-| `PATCH` | `/api/v1/trainers/by-name/{trainerName}/captures/by-name/{pokemonName}/release` | liberar uma Captura sem excluí-la |
-| `GET` | `/api/v1/trainers/search?name=Misty` | pesquisar Treinadores por trecho do nome |
-| `GET` | `/api/v1/pokedex/search?name=pikachu` | buscar um Pokémon na PokéAPI oficial |
+As rotas transitórias por nome são preservadas por compatibilidade e reutilizam as mesmas regras de negócio das rotas oficiais por ID; elas não constituem uma política definitiva de autenticação. O nome do Treinador é único após `trim` e conversão para minúsculas. A mesma normalização é aplicada aos nomes recebidos nas rotas. Um Treinador também não pode possuir duas Capturas do mesmo Pokémon: a combinação persistida `trainerId + pokeApiId` é única, mesmo depois de `active` mudar para `false`.
+
+Na Entrega 3, todo caminho capaz de realizar operação protegida deverá ser autenticado, autorizado ou descontinuado. A identidade do capturador autenticado deverá ser vinculada ao JWT, conforme os requisitos acadêmicos. Esta observação é uma restrição de evolução: não há JWT, RBAC ou autenticação implementados nesta entrega.
 
 As respostas mantêm o formato `{ "success": true, "data": ... }`. Um histórico vazio retorna `data: []`; uma nova tentativa de Captura duplicada retorna `409`; treinador ou Pokémon inexistente retorna `404`; falha de acesso ou resposta inválida da PokéAPI retorna `503`.
 
