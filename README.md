@@ -5,6 +5,49 @@ Projeto desenvolvido para a disciplina **Tópicos Especiais em Engenharia de Sof
 **Aluno:** Claudio R Nunes  
 **Curso:** Ciência da Computação
 
+## Entrega 4 — publicação cloud
+
+A versão de demonstração acadêmica está publicada em HTTPS:
+
+- **API:** https://pokemon-manager-api-7vgx.onrender.com
+- **Swagger UI:** https://pokemon-manager-api-7vgx.onrender.com/api/docs
+- **Health check:** https://pokemon-manager-api-7vgx.onrender.com/health
+- **CI:** [GitHub Actions — CI #3](https://github.com/ClaudioRodriguesNunes/pokemon-manager-api/actions/runs/46732635514)
+
+A API é hospedada como Web Service Docker no Render e usa PostgreSQL no Neon.
+As migrations Prisma são aplicadas separadamente do processo da API; o runtime usa
+uma conexão Neon pooled com TLS, enquanto a migration usou a conexão direct TLS.
+Nenhuma URL de conexão, senha, token ou segredo é versionado.
+
+### Demonstração em produção
+
+1. Abra o Swagger UI pela URL acima e use **Authorize** para informar um JWT Bearer
+   obtido em `POST /api/v1/auth/register` ou `POST /api/v1/auth/login`.
+2. O health check público responde `200` com `{"status":"ok"}`.
+3. Para um fluxo controlado, registre um treinador com dados fictícios, faça login,
+   realize capturas autenticadas em `/api/v1/me/team/catch` e consulte o time pelo
+   UUID retornado.
+
+### Limitações do ambiente gratuito
+
+- O Render Free pode hibernar após 15 minutos sem tráfego; a primeira requisição
+  após esse período pode levar aproximadamente um minuto.
+- O Neon Free pode reduzir o compute a zero quando inativo, também adicionando
+  latência à primeira requisição.
+- O ambiente é destinado a demonstração acadêmica, usa dados fictícios e não deve
+  receber dados pessoais ou cargas de produção.
+- A PokéAPI externa permanece desabilitada na configuração final
+  (`USE_EXTERNAL_API=false`); os testes de regra de seis foram executados de forma
+  controlada enquanto ela esteve temporariamente habilitada.
+
+### Tecnologias e arquitetura
+
+Node.js 24, TypeScript strict, Express 5, PostgreSQL 16, Prisma 6, Zod, JWT,
+RBAC, Docker, Docker Compose, Vitest, Supertest, GitHub Actions e Swagger UI.
+O projeto preserva Clean Architecture, com camadas de domínio, aplicação,
+infraestrutura e composição em `src/main`. As seções seguintes detalham as
+instruções locais, Compose, testes e os contratos HTTP.
+
 ## Entrega 3 — Autenticação, RBAC e hardening HTTP
 
 A Entrega 3 adiciona cadastro autenticável, senha com bcrypt, JWT Bearer, refresh
