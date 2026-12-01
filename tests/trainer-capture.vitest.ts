@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { describe, expect, it } from 'vitest';
 import { CapturePokemonUseCase } from '../src/application/use-cases/capture-pokemon.js';
 import { CreateTrainerUseCase } from '../src/application/use-cases/create-trainer.js';
 import { FindPokemonByNameUseCase } from '../src/application/use-cases/find-pokemon-by-name.js';
@@ -134,7 +134,8 @@ async function createTrainer(
   });
 }
 
-test('creates a valid trainer and rejects invalid required fields and age', async () => {
+describe('CapturePokemonUseCase with in-memory repositories', () => {
+it('creates a valid trainer and rejects invalid required fields and age', async () => {
   const repository = new FakeTrainerRepository();
   const trainer = await createTrainer(repository);
 
@@ -145,6 +146,7 @@ test('creates a valid trainer and rejects invalid required fields and age', asyn
     city: 'Cerulean',
     email: 'misty@example.test',
   });
+  expect(trainer.toJSON()).toMatchObject({ id: 'trainer-1', name: 'Misty' });
   assert.throws(
     () => new Trainer({ ...trainer.toJSON(), age: 1.5 }),
     DomainValidationError,
@@ -163,7 +165,7 @@ test('creates a valid trainer and rejects invalid required fields and age', asyn
   );
 });
 
-test('finds typed Pokémon data through the gateway and rejects an unknown name', async () => {
+it('finds typed Pokémon data through the gateway and rejects an unknown name', async () => {
   const found = await new FindPokemonByNameUseCase(
     new FakePokeApiGateway(),
   ).execute('pikachu');
@@ -178,7 +180,7 @@ test('finds typed Pokémon data through the gateway and rejects an unknown name'
   );
 });
 
-test('captures a Pokémon as an active, independent snapshot for an existing trainer', async () => {
+it('captures a Pokémon as an active, independent snapshot for an existing trainer', async () => {
   const trainers = new FakeTrainerRepository();
   const captures = new FakeCaptureRepository();
   const trainer = await createTrainer(trainers);
@@ -196,7 +198,7 @@ test('captures a Pokémon as an active, independent snapshot for an existing tra
   assert.equal(capture.baseExperience, 112);
 });
 
-test('does not persist a capture when the external gateway fails', async () => {
+it('does not persist a capture when the external gateway fails', async () => {
   const trainers = new FakeTrainerRepository();
   const captures = new FakeCaptureRepository();
   const trainer = await createTrainer(trainers);
@@ -217,7 +219,7 @@ test('does not persist a capture when the external gateway fails', async () => {
   assert.equal(captures.captures.length, 0);
 });
 
-test('rejects a duplicate capture even after the previous capture is released', async () => {
+it('rejects a duplicate capture even after the previous capture is released', async () => {
   const trainers = new FakeTrainerRepository();
   const captures = new FakeCaptureRepository();
   const trainer = await createTrainer(trainers);
@@ -244,7 +246,7 @@ test('rejects a duplicate capture even after the previous capture is released', 
   assert.equal(captures.captures.length, 1);
 });
 
-test('preserves the six active capture limit for distinct Pokémon', async () => {
+it('preserves the six active capture limit for distinct Pokémon', async () => {
   const trainers = new FakeTrainerRepository();
   const captures = new FakeCaptureRepository();
   const trainer = await createTrainer(trainers);
@@ -268,7 +270,46 @@ test('preserves the six active capture limit for distinct Pokémon', async () =>
   assert.equal(captures.captures.length, 6);
 });
 
-test('returns only active captures in the trainer team', async () => {
+it('allows the sixth capture, rejects the seventh, and permits a replacement after release', async () => {
+  const trainers = new FakeTrainerRepository();
+  const captures = new FakeCaptureRepository();
+  const trainer = await createTrainer(trainers);
+  const gateway: IPokeApiGateway = {
+    findByName: async (name) =>
+      otherPokemon(Number(name.replace('pokemon-', '')), name),
+  };
+  const action = new CapturePokemonUseCase(trainers, captures, gateway);
+
+  for (let index = 1; index <= 6; index += 1) {
+    const capture = await action.execute({
+      trainerId: trainer.id,
+      pokemonName: `pokemon-${index}`,
+    });
+    assert.equal(capture.active, true);
+  }
+  assert.equal(captures.captures.filter((capture) => capture.active).length, 6);
+
+  await assert.rejects(
+    () => action.execute({ trainerId: trainer.id, pokemonName: 'pokemon-7' }),
+    ActiveCaptureLimitError,
+  );
+
+  const released = await new ReleasePokemonCaptureUseCase(captures).execute({
+    trainerId: trainer.id,
+    captureId: captures.captures[0].id,
+  });
+  assert.equal(released.active, false);
+  assert.equal(captures.captures.length, 6);
+
+  const replacement = await action.execute({
+    trainerId: trainer.id,
+    pokemonName: 'pokemon-7',
+  });
+  assert.equal(replacement.active, true);
+  assert.equal(captures.captures.filter((capture) => capture.active).length, 6);
+});
+
+it('returns only active captures in the trainer team', async () => {
   const trainers = new FakeTrainerRepository();
   const captures = new FakeCaptureRepository();
   const trainer = await createTrainer(trainers);
@@ -291,7 +332,7 @@ test('returns only active captures in the trainer team', async () => {
   );
 });
 
-test('returns the complete capture history, including released captures', async () => {
+it('returns the complete capture history, including released captures', async () => {
   const trainers = new FakeTrainerRepository();
   const captures = new FakeCaptureRepository();
   const trainer = await createTrainer(trainers);
@@ -326,7 +367,7 @@ test('returns the complete capture history, including released captures', async 
   );
 });
 
-test('releases an owned capture while preserving its snapshot', async () => {
+it('releases an owned capture while preserving its snapshot', async () => {
   const captures = new FakeCaptureRepository();
   const capture = await captures.createIfCapacity({
     trainerId: 'trainer-1',
@@ -343,7 +384,7 @@ test('releases an owned capture while preserving its snapshot', async () => {
   assert.deepEqual(released.toJSON(), { ...before, active: false });
 });
 
-test('does not allow a trainer to release another trainer capture', async () => {
+it('does not allow a trainer to release another trainer capture', async () => {
   const captures = new FakeCaptureRepository();
   const capture = await captures.createIfCapacity({
     trainerId: 'trainer-1',
@@ -359,4 +400,5 @@ test('does not allow a trainer to release another trainer capture', async () => 
     CaptureNotFoundError,
   );
   assert.equal(capture.active, true);
+});
 });

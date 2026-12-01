@@ -14,7 +14,7 @@ senha permanecem sem acesso até que uma senha seja definida por processo própr
 
 ### Pré-requisitos e configuração
 
-- Node.js 20 ou superior e PostgreSQL acessível;
+- Node.js 24 e PostgreSQL acessível;
 - dependências instaladas com `npm install`;
 - `.env` criado a partir de `.env.example`, com `DATABASE_URL` e um `JWT_SECRET`
   aleatório de pelo menos 32 caracteres. Nunca versione nem compartilhe o `.env`.
@@ -30,13 +30,13 @@ em `/api/docs`.
 
 ### Autenticação e rotas protegidas
 
-| Método | Rota | Acesso e finalidade |
-|---|---|---|
-| `POST` | `/api/v1/auth/register` | cria um treinador autenticável sempre como `USER` e emite access/refresh tokens |
-| `POST` | `/api/v1/auth/login` | autentica e emite um novo par de tokens |
-| `POST` | `/api/v1/me/team/catch` | requer Bearer; captura para a identidade do token |
-| `DELETE` | `/api/v1/me/team/:captureId` | requer Bearer; libera somente captura do próprio treinador |
-| `PATCH` | `/api/v1/trainers/:trainerId/role` | requer Bearer; aplica a política RBAC |
+| Método   | Rota                               | Acesso e finalidade                                                             |
+| -------- | ---------------------------------- | ------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/auth/register`            | cria um treinador autenticável sempre como `USER` e emite access/refresh tokens |
+| `POST`   | `/api/v1/auth/login`               | autentica e emite um novo par de tokens                                         |
+| `POST`   | `/api/v1/me/team/catch`            | requer Bearer; captura para a identidade do token                               |
+| `DELETE` | `/api/v1/me/team/:captureId`       | requer Bearer; libera somente captura do próprio treinador                      |
+| `PATCH`  | `/api/v1/trainers/:trainerId/role` | requer Bearer; aplica a política RBAC                                           |
 
 Use o token de acesso sem registrá-lo em arquivos ou logs:
 
@@ -72,18 +72,125 @@ Essa operação não é acionada por rotas públicas, scripts automáticos ou pe
 
 ### Testes
 
+`npm test` continua seguro: executa testes legados (`node:test`) e a suíte acadêmica
+Vitest, todos com dependências simuladas e sem PostgreSQL. A segmentação mantém
+explícita a fronteira entre verificações sem escrita e testes integrados.
+
+| Comando                    | Finalidade                                          | PostgreSQL |
+| -------------------------- | --------------------------------------------------- | ---------: |
+| `npm run typecheck`        | verifica TypeScript da aplicação                    |        não |
+| `npm run test:unit`        | casos legados isolados e gateways simulados         |        não |
+| `npm run test:http`        | contratos HTTP com Express e dependências simuladas |        não |
+| `npm run test:vitest:unit` | Vitest: regra de seis capturas com in-memory        |        não |
+| `npm test`                 | combinação segura de unitários e HTTP               |        não |
+| `npm run test:integration` | repositórios Prisma e fluxos HTTP legados           |        sim |
+| `npm run test:vitest:e2e`  | Vitest + Supertest: Register, Login, Catch e List   |        sim |
+| `npm run test:e2e`         | alias compatível para o E2E Vitest + Supertest       |        sim |
+| `npm run test:ci`          | validações de qualidade e todas as suítes           |        sim |
+
+Os testes unitários Vitest usam repositórios em memória e cobrem a captura abaixo do limite,
+o limite de seis ativos, rejeição da sétima captura, liberação sem apagar o histórico
+e nova captura após abrir uma vaga. Os testes HTTP seguros exercitam o Express sem
+abrir uma porta de produção. A suíte E2E usa Supertest diretamente sobre `createApp`,
+sem `listen`, e substitui o gateway externo por uma resposta determinística.
+
+### PostgreSQL exclusivo para testes
+
+Testes que escrevem no banco exigem `RUN_DB_TESTS=1` e uma `DATABASE_URL` cujo nome
+seja exatamente `pokemon_manager_e4_test` (local descartável) ou
+`pokemon_manager_ci` (GitHub Actions). A proteção valida a URL antes de qualquer
+fixture e não imprime credenciais. Portanto, as URLs de desenvolvimento histórico
+(`pokemon_manager_dev`) e Docker Compose (`pokemon_manager_compose`) são recusadas.
+
+Cada execução usa UUID nos e-mails e nomes das fixtures. Em `finally`, remove somente
+as capturas e treinadores cujos IDs foram criados pela própria suíte; não há reset,
+remoção genérica, migração automática ou acesso a bancos históricos. Execute as
+migrations somente depois de criar e conferir manualmente o banco descartável:
+
 ```powershell
-npm test
-$env:RUN_DB_TESTS='1'; npm test
-npm run lint
-npx tsc --noEmit
-npm run build
+$env:DATABASE_URL = 'postgresql://USUARIO:SENHA@HOST:5432/pokemon_manager_e4_test?schema=public'
+$env:RUN_DB_TESTS = '1'
+$env:NODE_ENV = 'test'
+$env:JWT_SECRET = 'substitua-por-um-segredo-local-com-pelo-menos-32-caracteres'
+$env:FRONTEND_URL = 'http://localhost:3000'
+npx prisma migrate deploy
+npm run test:integration
+npm run test:e2e
 ```
 
-`RUN_DB_TESTS=1` usa o banco configurado e cria apenas fixtures identificadas por
-UUID; o `finally` remove primeiro as capturas e depois os treinadores da própria
-execução. Não execute-o contra um banco sem autorização para esses registros
-temporários. `npm run build` também regenera `swagger-output.json`.
+### Integração contínua
+
+`.github/workflows/ci.yml` roda em `push` e `pull_request`, com permissão apenas de
+leitura de conteúdo. Ele usa Node 24 e PostgreSQL 16 efêmero, gera e valida o Prisma,
+aplica migrations somente no banco `pokemon_manager_ci`, e executa lint, typecheck,
+testes legados, Vitest unitário, integração, E2E Vitest + Supertest e build. Não há deploy, publicação, secrets
+reais ou conexão com bancos locais. A confirmação de execução remota depende de
+commit e push autorizados; o workflow não deve ser tratado como verde antes disso.
+
+`npm run build` também regenera `swagger-output.json`.
+
+## Entrega 4 — execução isolada com Docker Compose
+
+O arquivo acadêmico é `docker-compose.yml`. O ambiente Compose é independente do desenvolvimento histórico: **não lê nem usa** a
+`DATABASE_URL` do `.env` local ou o banco `pokemon_manager_dev`. Ele cria um
+PostgreSQL 16 em volume Docker nomeado e a API só é publicada em `127.0.0.1`.
+
+### Pré-requisitos
+
+- Docker Desktop com Docker Compose v2, em execução;
+- um arquivo de variáveis exclusivo, fora do repositório;
+- nenhuma credencial real em arquivos versionados.
+
+Copie [compose.env.example](compose.env.example) para um local externo ao projeto,
+por exemplo `$env:USERPROFILE\pokemon-manager-compose.env`, e preencha valores novos
+e fortes. `COMPOSE_DATABASE_URL` deve apontar para o host interno `db`, para o banco
+`pokemon_manager_compose`, e conter a mesma senha (codificada para URL quando
+necessário). `COMPOSE_JWT_SECRET` deve ter pelo menos 32 caracteres.
+
+### Inicialização controlada
+
+O primeiro `up --build` cria a imagem, a rede, o volume
+`pokemon_manager_e4_postgres_data` e o banco isolado. O serviço `migrate` executa
+`prisma migrate deploy` **apenas** usando `COMPOSE_DATABASE_URL`; somente execute
+este comando após conferir o arquivo externo e autorizar essa migration no banco
+Compose.
+
+```powershell
+$project = 'D:\faculdade\topico-especiais-engenharia-software\pokemon-manager-api'
+$composeEnv = "$env:USERPROFILE\pokemon-manager-compose.env"
+Set-Location -LiteralPath $project
+docker compose --env-file $composeEnv up --build -d
+docker compose --env-file $composeEnv ps
+```
+
+A API fica em `http://127.0.0.1:3333` por padrão e o Swagger em
+`http://127.0.0.1:3333/api/docs`. A porta pode ser alterada com
+`COMPOSE_API_PORT`. O PostgreSQL não expõe porta ao host; API e migration o acessam
+pela rede interna no hostname `db`. A API também possui uma rede de saída separada
+para o gateway externo, sem expor o banco.
+
+### Diagnóstico e parada segura
+
+```powershell
+docker compose --env-file $composeEnv ps
+docker compose --env-file $composeEnv logs --tail 100 migrate
+docker compose --env-file $composeEnv logs --tail 100 api
+curl.exe -i http://127.0.0.1:3333/api/docs
+docker compose --env-file $composeEnv stop
+```
+
+`docker compose stop` preserva os contêineres e o volume. Não use
+`docker compose down -v`, `docker volume prune` ou comandos de limpeza para este
+projeto: eles podem apagar o banco Compose. A validação de persistência deve usar
+somente registros temporários identificáveis e autorização prévia.
+
+### Ambientes distintos
+
+| Ambiente          | Banco                                      | Arquivo de variáveis                     |
+| ----------------- | ------------------------------------------ | ---------------------------------------- |
+| Local tradicional | `pokemon_manager_dev` histórico            | `.env` local, preservado                 |
+| Docker Compose    | `pokemon_manager_compose` no volume Docker | arquivo externo passado com `--env-file` |
+| Produção cloud    | Ainda não configurado                      | fora do escopo desta missão              |
 
 ## Entrega 2 — Persistência e Integrações
 
@@ -105,24 +212,24 @@ A Entrega 2 adiciona persistência relacional com PostgreSQL e Prisma ORM, valid
 
 `Trainer.id` (UUID) é a referência interna estável: é gerada pelo backend, persiste no PostgreSQL e é usada nas relações entre entidades. Os contratos oficiais para as operações novas de Captura e consulta de time usam esse identificador.
 
-| Status | Método | Endpoint | Finalidade |
-|---|---|---|---|
-| Oficial | `POST` | `/api/v1/trainers/:trainerId/captures` | capturar um Pokémon para o Treinador identificado por UUID |
-| Oficial | `GET` | `/api/v1/trainers/:trainerId/team` | consultar as Capturas ativas pelo UUID do Treinador |
-| Existente | `POST` | `/api/v1/trainers` | cadastrar Treinador e retornar seu UUID |
-| Existente | `GET` | `/api/v1/trainers` | listar Treinadores em ordem estável |
-| Existente | `GET` | `/api/v1/trainers/search?name={nome}` | pesquisar Treinadores por trecho do nome |
-| Compatibilidade transitória | `POST` | `/api/v1/trainers/by-name/:trainerName/captures` | capturar por nome normalizado do Treinador |
-| Compatibilidade transitória | `GET` | `/api/v1/trainers/by-name/:trainerName/team` | consultar Capturas ativas por nome normalizado |
-| Legado existente | `GET` | `/api/v1/trainers/by-name/:trainerName/captures` | consultar histórico completo, inclusive Capturas liberadas |
-| Legado existente | `PATCH` | `/api/v1/trainers/by-name/:trainerName/captures/by-name/:pokemonName/release` | liberar uma Captura sem exclusão física |
-| Existente | `GET` | `/api/v1/pokedex/search?name={nome}` | buscar um Pokémon na PokéAPI oficial |
-| Existente | `GET` | `/api/v1/pokemons` | listar o catálogo local; aceita `?type={tipo}` |
-| Existente | `GET` | `/api/v1/pokemons/stats` | consultar estatísticas do catálogo |
-| Existente | `GET` | `/api/v1/pokemons/:id` | buscar um Pokémon local por UUID |
-| Existente | `POST` | `/api/v1/pokemons` | cadastrar Pokémon no catálogo local |
-| Existente | `PUT` | `/api/v1/pokemons/:id` | atualizar Pokémon do catálogo local |
-| Existente | `DELETE` | `/api/v1/pokemons/:id` | excluir Pokémon do catálogo local |
+| Status                      | Método   | Endpoint                                                                      | Finalidade                                                 |
+| --------------------------- | -------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Oficial                     | `POST`   | `/api/v1/trainers/:trainerId/captures`                                        | capturar um Pokémon para o Treinador identificado por UUID |
+| Oficial                     | `GET`    | `/api/v1/trainers/:trainerId/team`                                            | consultar as Capturas ativas pelo UUID do Treinador        |
+| Existente                   | `POST`   | `/api/v1/trainers`                                                            | cadastrar Treinador e retornar seu UUID                    |
+| Existente                   | `GET`    | `/api/v1/trainers`                                                            | listar Treinadores em ordem estável                        |
+| Existente                   | `GET`    | `/api/v1/trainers/search?name={nome}`                                         | pesquisar Treinadores por trecho do nome                   |
+| Compatibilidade transitória | `POST`   | `/api/v1/trainers/by-name/:trainerName/captures`                              | capturar por nome normalizado do Treinador                 |
+| Compatibilidade transitória | `GET`    | `/api/v1/trainers/by-name/:trainerName/team`                                  | consultar Capturas ativas por nome normalizado             |
+| Legado existente            | `GET`    | `/api/v1/trainers/by-name/:trainerName/captures`                              | consultar histórico completo, inclusive Capturas liberadas |
+| Legado existente            | `PATCH`  | `/api/v1/trainers/by-name/:trainerName/captures/by-name/:pokemonName/release` | liberar uma Captura sem exclusão física                    |
+| Existente                   | `GET`    | `/api/v1/pokedex/search?name={nome}`                                          | buscar um Pokémon na PokéAPI oficial                       |
+| Existente                   | `GET`    | `/api/v1/pokemons`                                                            | listar o catálogo local; aceita `?type={tipo}`             |
+| Existente                   | `GET`    | `/api/v1/pokemons/stats`                                                      | consultar estatísticas do catálogo                         |
+| Existente                   | `GET`    | `/api/v1/pokemons/:id`                                                        | buscar um Pokémon local por UUID                           |
+| Existente                   | `POST`   | `/api/v1/pokemons`                                                            | cadastrar Pokémon no catálogo local                        |
+| Existente                   | `PUT`    | `/api/v1/pokemons/:id`                                                        | atualizar Pokémon do catálogo local                        |
+| Existente                   | `DELETE` | `/api/v1/pokemons/:id`                                                        | excluir Pokémon do catálogo local                          |
 
 As rotas transitórias por nome são preservadas por compatibilidade e reutilizam as mesmas regras de negócio das rotas oficiais por ID; elas não constituem uma política definitiva de autenticação. O nome do Treinador é único após `trim` e conversão para minúsculas. A mesma normalização é aplicada aos nomes recebidos nas rotas. Um Treinador também não pode possuir duas Capturas do mesmo Pokémon: a combinação persistida `trainerId + pokeApiId` é única, mesmo depois de `active` mudar para `false`.
 
@@ -217,7 +324,7 @@ A primeira entrega consolida uma API REST para gerenciamento de um catálogo de 
 
 ## 1. Evolução do projeto nas Aulas 1 a 5
 
-O código atual é resultado da evolução dos meus estudos no passar das aulas.  É importante informar que algumas implementações intermediárias foram ajustadas ou substituídas à media que novos conceitos foram apresentandas pelo professor em aula ou em seu material didático.
+O código atual é resultado da evolução dos meus estudos no passar das aulas. É importante informar que algumas implementações intermediárias foram ajustadas ou substituídas à media que novos conceitos foram apresentandas pelo professor em aula ou em seu material didático.
 
 ### Aula 1 — Preparação do projeto e arquitetura
 
@@ -422,9 +529,9 @@ Essa decisão foi importante porque a bateria manual encontrou uma versão anter
 
 A validação inicial mostrou um `PUT` válido, um `PUT` inválido e a consulta posterior confirmando que o último estado válido foi preservado. Na Aula 5, o mesmo comportamento foi revalidado pelo Swagger UI.
 
-| Validação inicial | Revalidação pela Aula 5 |
-|---|---|
-| ![Evidência 07 - Atualização e encapsulamento](<img/evidencia-07-Atualizacao-e-encapsulamento-da-entidade.png>) | ![Evidência 07 - Swagger](<img/evidencia-07-Atualizacao-e-encapsulamento-da-entidade-swagger.png>) |
+| Validação inicial                                                                                             | Revalidação pela Aula 5                                                                          |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| ![Evidência 07 - Atualização e encapsulamento](img/evidencia-07-Atualizacao-e-encapsulamento-da-entidade.png) | ![Evidência 07 - Swagger](img/evidencia-07-Atualizacao-e-encapsulamento-da-entidade-swagger.png) |
 
 ---
 
@@ -467,16 +574,16 @@ O caso de uso sabe **o que** um repositório precisa fazer, mas não precisa sab
 
 ## 6. Separação de responsabilidades
 
-| Parte | Responsabilidade |
-|---|---|
-| `Pokemon` | representar a entidade e proteger suas regras de estado |
-| Use Cases | executar as ações da aplicação |
-| `IPokemonRepository` | definir o contrato de armazenamento |
-| `InMemoryPokemonRepository` | armazenar e recuperar dados em memória |
-| `PokemonController` | traduzir requisição HTTP para Use Case e resultado para resposta HTTP |
-| Routes | associar verbo + endpoint ao método do Controller e registrar metadados do Swagger |
-| Main / Factory | criar e conectar as dependências |
-| Swagger config | gerar e disponibilizar a documentação OpenAPI |
+| Parte                       | Responsabilidade                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------- |
+| `Pokemon`                   | representar a entidade e proteger suas regras de estado                            |
+| Use Cases                   | executar as ações da aplicação                                                     |
+| `IPokemonRepository`        | definir o contrato de armazenamento                                                |
+| `InMemoryPokemonRepository` | armazenar e recuperar dados em memória                                             |
+| `PokemonController`         | traduzir requisição HTTP para Use Case e resultado para resposta HTTP              |
+| Routes                      | associar verbo + endpoint ao método do Controller e registrar metadados do Swagger |
+| Main / Factory              | criar e conectar as dependências                                                   |
+| Swagger config              | gerar e disponibilizar a documentação OpenAPI                                      |
 
 Uma pergunta prática ajuda a identificar responsabilidades:
 
@@ -523,7 +630,7 @@ O Use Case não conhece `Request`, `Response`, `res.status()` ou qualquer outro 
 
 A aplicação foi iniciada com `tsx watch` e ficou disponível na porta `3333`.
 
-![Evidência 02 - Inicialização da API](<img/evidencia-02-Inicializacao-da-API.png>)
+![Evidência 02 - Inicialização da API](img/evidencia-02-Inicializacao-da-API.png)
 
 Na Aula 5, o servidor passou a disponibilizar também:
 
@@ -542,7 +649,7 @@ GET /api/v1/pokemons/25
 ```
 
 ```ts
-req.params.id
+req.params.id;
 ```
 
 ### Query String
@@ -552,7 +659,7 @@ GET /api/v1/pokemons?type=Fire
 ```
 
 ```ts
-req.query.type
+req.query.type;
 ```
 
 ### Body JSON
@@ -581,9 +688,9 @@ PUT /api/v1/pokemons/25
 
 A consulta `?type=Fire` retornou apenas o Pokémon correspondente ao filtro. O endpoint `/stats` refletiu a distribuição por tipo. Na Aula 5, o campo `type` passou a aparecer como parâmetro de consulta diretamente no Swagger UI.
 
-| Validação inicial | Revalidação pela Aula 5 |
-|---|---|
-| ![Evidência 08 - Filtro e estatísticas](<img/evidencia-08-Filtro-por-tipo-e-estatisticas-do-catalogo.png>) | ![Evidência 08 - Swagger](<img/evidencia-08-Filtro-por-tipo-e-estatisticas-do-catalogo-swagger.png>) |
+| Validação inicial                                                                                        | Revalidação pela Aula 5                                                                            |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| ![Evidência 08 - Filtro e estatísticas](img/evidencia-08-Filtro-por-tipo-e-estatisticas-do-catalogo.png) | ![Evidência 08 - Swagger](img/evidencia-08-Filtro-por-tipo-e-estatisticas-do-catalogo-swagger.png) |
 
 ---
 
@@ -630,9 +737,9 @@ hp = -78
 
 Na Aula 5 foi registrada uma resposta representativa pelo Swagger mostrando a rejeição de `hp` com tipo incorreto. O caso de HP negativo também foi reexecutado, mas não ganhou uma segunda captura para evitar repetição visual.
 
-| Validação inicial | Revalidação pela Aula 5 |
-|---|---|
-| ![Evidência 06 - Validação](<img/evidencia-06-Validação-de-entrada-e-regras-de-dominio.png>) | ![Evidência 06 - Swagger](<img/evidencia-06-Validação-de-entrada-e-regras-de-dominio-swagger.png>) |
+| Validação inicial                                                                          | Revalidação pela Aula 5                                                                          |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| ![Evidência 06 - Validação](img/evidencia-06-Validação-de-entrada-e-regras-de-dominio.png) | ![Evidência 06 - Swagger](img/evidencia-06-Validação-de-entrada-e-regras-de-dominio-swagger.png) |
 
 ---
 
@@ -662,9 +769,9 @@ GET /25 encontra Pikachu
 
 A bateria inicial cadastrou o Pikachu e confirmou que ele permaneceu disponível durante a mesma execução do servidor. Na Aula 5, o mesmo fluxo foi executado pelo `Try it out` do Swagger UI.
 
-| Validação inicial | Revalidação pela Aula 5 |
-|---|---|
-| ![Evidência 04 - Criação e consulta](<img/evidencia-04-Criacao-consulta-e-persistencia-em-memoria.png>) | ![Evidência 04 - Swagger](<img/evidencia-04-Criacao-consulta-e-persistencia-em-memoria-swagger.png>) |
+| Validação inicial                                                                                     | Revalidação pela Aula 5                                                                            |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| ![Evidência 04 - Criação e consulta](img/evidencia-04-Criacao-consulta-e-persistencia-em-memoria.png) | ![Evidência 04 - Swagger](img/evidencia-04-Criacao-consulta-e-persistencia-em-memoria-swagger.png) |
 
 Os dados, porém, não são persistidos permanentemente:
 
@@ -681,9 +788,9 @@ servidor reiniciado
 
 A listagem foi consultada antes do reinício do servidor e novamente após o reinício. A segunda consulta retornou `[]`, confirmando que o armazenamento existe somente na memória do processo.
 
-| Validação inicial | Revalidação pela Aula 5 |
-|---|---|
-| ![Evidência 11 - In-Memory](<img/evidencia-11-Comportamento-do-repositorio-In-Memory.png>) | ![Evidência 11 - Swagger](<img/evidencia-11-Comportamento-do-repositorio-In-Memory-swagger.png>) |
+| Validação inicial                                                                        | Revalidação pela Aula 5                                                                        |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| ![Evidência 11 - In-Memory](img/evidencia-11-Comportamento-do-repositorio-In-Memory.png) | ![Evidência 11 - Swagger](img/evidencia-11-Comportamento-do-repositorio-In-Memory-swagger.png) |
 
 ### Stateless não significa ausência de armazenamento
 
@@ -705,45 +812,45 @@ Base URL:
 http://localhost:3333/api/v1/pokemons
 ```
 
-| Método | Endpoint | Finalidade | Sucesso | Erros principais |
-|---|---|---|---:|---:|
-| `GET` | `/api/v1/pokemons` | listar todos | `200` | — |
-| `GET` | `/api/v1/pokemons?type=Fire` | filtrar por tipo | `200` | — |
-| `GET` | `/api/v1/pokemons/stats` | estatísticas do catálogo | `200` | — |
-| `GET` | `/api/v1/pokemons/:id` | buscar por ID | `200` | `404`, `500` |
-| `POST` | `/api/v1/pokemons` | cadastrar | `201` | `400`, `500` |
-| `PUT` | `/api/v1/pokemons/:id` | atualizar | `200` | `400`, `404`, `500` |
-| `DELETE` | `/api/v1/pokemons/:id` | excluir | `204` | `404`, `500` |
+| Método   | Endpoint                     | Finalidade               | Sucesso |    Erros principais |
+| -------- | ---------------------------- | ------------------------ | ------: | ------------------: |
+| `GET`    | `/api/v1/pokemons`           | listar todos             |   `200` |                   — |
+| `GET`    | `/api/v1/pokemons?type=Fire` | filtrar por tipo         |   `200` |                   — |
+| `GET`    | `/api/v1/pokemons/stats`     | estatísticas do catálogo |   `200` |                   — |
+| `GET`    | `/api/v1/pokemons/:id`       | buscar por ID            |   `200` |        `404`, `500` |
+| `POST`   | `/api/v1/pokemons`           | cadastrar                |   `201` |        `400`, `500` |
+| `PUT`    | `/api/v1/pokemons/:id`       | atualizar                |   `200` | `400`, `404`, `500` |
+| `DELETE` | `/api/v1/pokemons/:id`       | excluir                  |   `204` |        `404`, `500` |
 
 ### Evidência 03 — Estado inicial e `/stats`
 
 Com o catálogo vazio, a listagem retornou `[]` e `/stats` retornou total igual a zero. O mesmo cenário foi reexecutado pelo Swagger UI na Aula 5, sem necessidade de uma nova captura específica.
 
-![Evidência 03 - Estado inicial e estatísticas](<img/evidencia-03-Estado-inicial-e-endpoint-de-estatísticas.png>)
+![Evidência 03 - Estado inicial e estatísticas](img/evidencia-03-Estado-inicial-e-endpoint-de-estatísticas.png)
 
 ### Evidência 05 — Rejeição de Pokémon duplicado
 
 Uma segunda tentativa de cadastrar o mesmo ID retornou `400 Bad Request`, e o total do catálogo permaneceu inalterado. O comportamento foi revalidado pelo Swagger UI.
 
-| Validação inicial | Revalidação pela Aula 5 |
-|---|---|
-| ![Evidência 05 - Duplicidade](<img/evidencia-05-Rejeicao-de-Pokemon-duplicado.png>) | ![Evidência 05 - Swagger](<img/evidencia-05-Rejeicao-de-Pokemon-duplicado-swagger.png>) |
+| Validação inicial                                                                 | Revalidação pela Aula 5                                                               |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| ![Evidência 05 - Duplicidade](img/evidencia-05-Rejeicao-de-Pokemon-duplicado.png) | ![Evidência 05 - Swagger](img/evidencia-05-Rejeicao-de-Pokemon-duplicado-swagger.png) |
 
 ### Evidência 09 — Recurso inexistente e `404`
 
 GET, PUT e DELETE para um ID inexistente retornaram `404 Not Found`. Na revalidação da Aula 5, o Swagger confirmou a mesma tradução de `ResourceNotFoundError` para HTTP `404`.
 
-| Validação inicial | Revalidação pela Aula 5 |
-|---|---|
+| Validação inicial                                                                     | Revalidação pela Aula 5                                                                           |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | ![Evidência 09 - 404](<img/evidencia-09-Tratamento-de-recurso-inexistente-(404).png>) | ![Evidência 09 - Swagger](<img/evidencia-09-Tratamento-de-recurso-inexistente-(404)-swagger.png>) |
 
 ### Evidência 10 — Exclusão e atualização do catálogo
 
 O DELETE de um Pokémon existente retornou `204 No Content`. A consulta posterior retornou `404`, e `/stats` passou a refletir a remoção.
 
-| Validação inicial | Revalidação pela Aula 5 |
-|---|---|
-| ![Evidência 10 - Exclusão](<img/evidencia-10-Exclusao-e-atualizacao-do-catalogo.png>) | ![Evidência 10 - Swagger](<img/evidencia-10-Exclusao-e-atualizacao-do-catalogo-swagger.png>) |
+| Validação inicial                                                                   | Revalidação pela Aula 5                                                                    |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ![Evidência 10 - Exclusão](img/evidencia-10-Exclusao-e-atualizacao-do-catalogo.png) | ![Evidência 10 - Swagger](img/evidencia-10-Exclusao-e-atualizacao-do-catalogo-swagger.png) |
 
 ---
 
@@ -751,11 +858,11 @@ O DELETE de um Pokémon existente retornou `204 No Content`. A consulta posterio
 
 Os três nomes estão relacionados, mas não significam a mesma coisa.
 
-| Elemento | Papel no projeto |
-|---|---|
-| **OpenAPI 3.0** | especificação que descreve o contrato da API |
-| **swagger-autogen** | analisa rotas e comentários e gera o arquivo OpenAPI |
-| **Swagger UI** | apresenta o contrato em uma interface visual e permite executar requisições |
+| Elemento            | Papel no projeto                                                            |
+| ------------------- | --------------------------------------------------------------------------- |
+| **OpenAPI 3.0**     | especificação que descreve o contrato da API                                |
+| **swagger-autogen** | analisa rotas e comentários e gera o arquivo OpenAPI                        |
+| **Swagger UI**      | apresenta o contrato em uma interface visual e permite executar requisições |
 
 ### Arquivos adicionados na Aula 5
 
@@ -917,7 +1024,7 @@ npm run build
 
 O estado final do código passou pela geração da documentação, pelo ESLint e pela compilação TypeScript sem erros.
 
-![Evidência 01 - Lint e Build](<img/evidencia-01-Lint-e-Build.png>)
+![Evidência 01 - Lint e Build](img/evidencia-01-Lint-e-Build.png)
 
 Inicie o servidor de desenvolvimento:
 
@@ -953,20 +1060,20 @@ http://localhost:3333/api/docs
 
 ## 15. Ferramentas utilizadas nesta etapa
 
-| Ferramenta | Papel no projeto |
-|---|---|
-| Node.js | ambiente de execução JavaScript |
-| npm | gerenciamento de dependências e scripts |
-| npx | execução direta de ferramentas instaladas no projeto |
-| TypeScript | tipagem estática e compilação |
-| tsx | execução do TypeScript durante o desenvolvimento |
-| Express | camada HTTP da API |
-| ESLint | análise de qualidade e regras de código |
-| Prettier | padronização de formatação |
-| OpenAPI 3.0 | especificação do contrato da API |
-| swagger-autogen | geração automatizada do arquivo OpenAPI |
-| Swagger UI | documentação visual e execução interativa dos endpoints |
-| Git / GitHub | versionamento e armazenamento do repositório |
+| Ferramenta      | Papel no projeto                                        |
+| --------------- | ------------------------------------------------------- |
+| Node.js         | ambiente de execução JavaScript                         |
+| npm             | gerenciamento de dependências e scripts                 |
+| npx             | execução direta de ferramentas instaladas no projeto    |
+| TypeScript      | tipagem estática e compilação                           |
+| tsx             | execução do TypeScript durante o desenvolvimento        |
+| Express         | camada HTTP da API                                      |
+| ESLint          | análise de qualidade e regras de código                 |
+| Prettier        | padronização de formatação                              |
+| OpenAPI 3.0     | especificação do contrato da API                        |
+| swagger-autogen | geração automatizada do arquivo OpenAPI                 |
+| Swagger UI      | documentação visual e execução interativa dos endpoints |
+| Git / GitHub    | versionamento e armazenamento do repositório            |
 
 ---
 

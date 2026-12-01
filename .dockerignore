@@ -1,0 +1,13 @@
+node_modules
+dist
+.git
+.env
+.env.*
+compose.env
+coverage
+*.log
+*.tmp
+*.bak
+Topicos Especiais ES2
+img
+README- antes do swagger.md

@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: pokemon_manager_ci
+          POSTGRES_USER: pokemon_ci
+          POSTGRES_PASSWORD: pokemon_ci_password
+        options: >-
+          --health-cmd "pg_isready -U pokemon_ci -d pokemon_manager_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    env:
+      NODE_ENV: test
+      RUN_DB_TESTS: '1'
+      DATABASE_URL: postgresql://pokemon_ci:pokemon_ci_password@localhost:5432/pokemon_manager_ci?schema=public
+      JWT_SECRET: ci-only-secret-with-at-least-thirty-two-characters
+      JWT_EXPIRES_IN: 15m
+      REFRESH_TOKEN_EXPIRES_DAYS: 30
+      FRONTEND_URL: http://localhost:3000
+      USE_EXTERNAL_API: 'false'
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma validate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npx prisma migrate deploy
+      - run: npm run test:unit
+      - run: npm run test:http
+      - run: npm run test:vitest:unit
+      - run: npm run test:integration
+      - run: npm run test:vitest:e2e
+      - run: npm run build

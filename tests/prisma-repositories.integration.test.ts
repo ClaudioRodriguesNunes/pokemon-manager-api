@@ -13,10 +13,12 @@ import {
   PokeApiPokemonData,
 } from '../src/domain/gateways/poke-api-gateway.js';
 import { prisma } from '../src/infrastructure/database/prisma/prisma-client.js';
+import { assertAuthorizedTestDatabase } from '../src/infrastructure/database/prisma/test-database-guard.js';
 import { PrismaPokemonCaptureRepository } from '../src/infrastructure/database/prisma/prisma-pokemon-capture-repository.js';
 import { PrismaTrainerRepository } from '../src/infrastructure/database/prisma/prisma-trainer-repository.js';
 
 const integrationTest = process.env.RUN_DB_TESTS === '1' ? test : test.skip;
+if (process.env.RUN_DB_TESTS === '1') assertAuthorizedTestDatabase();
 
 const pokemon: PokeApiPokemonData = {
   pokeApiId: 121,

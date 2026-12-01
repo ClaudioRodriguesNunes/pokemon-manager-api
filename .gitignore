@@ -3,5 +3,7 @@ dist/
 .env
 .env.*
 !.env.example
+compose.env
 coverage/
 *.log
+/Topicos Especiais ES2/

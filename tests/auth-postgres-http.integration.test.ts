@@ -7,6 +7,7 @@ import { CapturePokemonUseCase } from '../src/application/use-cases/capture-poke
 import { ReleasePokemonCaptureUseCase } from '../src/application/use-cases/release-pokemon-capture.js';
 import { AuthenticatedTeamController } from '../src/infrastructure/http/controllers/authenticated-team-controller.js';
 import { prisma } from '../src/infrastructure/database/prisma/prisma-client.js';
+import { assertAuthorizedTestDatabase } from '../src/infrastructure/database/prisma/test-database-guard.js';
 import { PrismaPokemonCaptureRepository } from '../src/infrastructure/database/prisma/prisma-pokemon-capture-repository.js';
 import { PrismaTrainerRepository } from '../src/infrastructure/database/prisma/prisma-trainer-repository.js';
 import { PokeApiPokemonData } from '../src/domain/gateways/poke-api-gateway.js';
@@ -18,6 +19,7 @@ import { makeSecurityDependencies } from '../src/main/factories/make-security.js
 import { makeTrainerPokedexControllers } from '../src/main/factories/make-trainer-pokedex-controllers.js';
 
 const integrationTest = process.env.RUN_DB_TESTS === '1' ? test : test.skip;
+if (process.env.RUN_DB_TESTS === '1') assertAuthorizedTestDatabase();
 const runId = randomUUID();
 const trainerIds: string[] = [];
 const captureIds: string[] = [];
