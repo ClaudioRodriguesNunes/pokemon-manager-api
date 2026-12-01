@@ -30,6 +30,16 @@ export const trainerIdParamsSchema = z
   })
   .strict();
 
+export const captureIdParamsSchema = z
+  .object({
+    captureId: z.string().uuid('ID da Captura deve ser um UUID válido.'),
+  })
+  .strict();
+
+export const roleUpdateSchema = z
+  .object({ role: z.enum(['USER', 'GYM_LEADER', 'ADMIN']) })
+  .strict();
+
 export const releaseCaptureByNameParamsSchema = z
   .object({
     trainerName: nonEmptyText('Nome do Treinador'),

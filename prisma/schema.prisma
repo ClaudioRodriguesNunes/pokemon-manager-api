@@ -29,9 +29,32 @@ model Trainer {
   age            Int
   city           String
   email          String           @unique
+  passwordHash   String?
+  role           Role             @default(USER)
   captures PokemonCapture[]
+  refreshTokens  RefreshToken[]
 
   @@map("trainers")
+}
+
+enum Role {
+  USER
+  GYM_LEADER
+  ADMIN
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  trainerId String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  trainer   Trainer  @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+
+  @@index([trainerId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
 }
 
 model PokemonCapture {

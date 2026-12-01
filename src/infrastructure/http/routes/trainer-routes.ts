@@ -10,9 +10,38 @@ import {
   trainerSearchQuerySchema,
 } from '../validation/trainer-pokedex-schemas.js';
 import { validateRequest } from '../validation/validate-request.js';
+import { ITokenProvider } from '../../../domain/providers/token-provider.js';
+import { ITrainerRepository } from '../../../domain/repositories/trainer-repository.js';
+import { ensureAuthenticated } from '../middlewares/ensure-authenticated.js';
+import {
+  ensureTrainerIdOwnership,
+  ensureTrainerNameOwnership,
+} from '../middlewares/ensure-trainer-ownership.js';
 
-export function createTrainerRoutes(controller: TrainerController): Router {
+export interface TrainerRouteSecurity {
+  tokenProvider?: ITokenProvider;
+  trainerRepository?: ITrainerRepository;
+}
+
+export function createTrainerRoutes(
+  controller: TrainerController,
+  security: TrainerRouteSecurity = {},
+): Router {
   const routes = Router();
+  const protectedById =
+    security.tokenProvider && security.trainerRepository
+      ? [
+          ensureAuthenticated(security.tokenProvider),
+          ensureTrainerIdOwnership(security.trainerRepository),
+        ]
+      : [];
+  const protectedByName =
+    security.tokenProvider && security.trainerRepository
+      ? [
+          ensureAuthenticated(security.tokenProvider),
+          ensureTrainerNameOwnership(security.trainerRepository),
+        ]
+      : [];
 
   routes.get('/', (req, res) => {
     /* #swagger.path = '/api/v1/trainers'
@@ -57,16 +86,20 @@ export function createTrainerRoutes(controller: TrainerController): Router {
 
   routes.post(
     '/:trainerId/captures',
+    ...protectedById,
     validateRequest(trainerIdParamsSchema, 'params'),
     validateRequest(capturePokemonSchema, 'body'),
     (req, res) => {
       /* #swagger.path = '/api/v1/trainers/{trainerId}/captures'
          #swagger.tags = ['Treinadores']
          #swagger.summary = 'Capturar Pokémon pelo ID do Treinador'
+         #swagger.security = [{ bearerAuth: [] }]
          #swagger.parameters['trainerId'] = { in: 'path', required: true, type: 'string', format: 'uuid', example: '123e4567-e89b-42d3-a456-426614174000', description: 'UUID do Treinador' }
          #swagger.requestBody = { required: true, content: { 'application/json': { schema: { type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string', example: 'pikachu' } } } } } }
          #swagger.responses[201] = { description: 'Snapshot ativo persistido', content: { 'application/json': { schema: { type: 'object', properties: { success: { type: 'boolean', example: true }, data: { $ref: '#/components/schemas/Capture' } } } } } }
          #swagger.responses[400] = { description: 'ID ou body inválido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[401] = { description: 'Token ausente ou inválido' }
+         #swagger.responses[403] = { description: 'Treinador autenticado não corresponde ao alvo' }
          #swagger.responses[404] = { description: 'Treinador ou Pokémon não encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
          #swagger.responses[409] = { description: 'Pokémon já capturado ou limite de seis Capturas ativas atingido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
          #swagger.responses[500] = { description: 'Erro interno inesperado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
@@ -95,17 +128,21 @@ export function createTrainerRoutes(controller: TrainerController): Router {
 
   routes.post(
     '/by-name/:trainerName/captures',
+    ...protectedByName,
     validateRequest(trainerNameParamsSchema, 'params'),
     validateRequest(capturePokemonSchema, 'body'),
     (req, res) => {
       /* #swagger.path = '/api/v1/trainers/by-name/{trainerName}/captures'
          #swagger.tags = ['Treinadores']
          #swagger.summary = 'Capturar Pokémon pelo nome do Treinador'
+         #swagger.security = [{ bearerAuth: [] }]
          #swagger.description = 'Os nomes do Treinador e do Pokémon são aparados e comparados sem diferenciar maiúsculas/minúsculas. O snapshot completo da PokéAPI é persistido. Um Treinador pode ter no máximo seis Capturas ativas e não pode capturar o mesmo Pokémon duas vezes, mesmo após liberação.'
          #swagger.parameters['trainerName'] = { in: 'path', required: true, type: 'string', example: 'Claudio', description: 'Nome normalizado do Treinador; espaços podem ser codificados na URL' }
          #swagger.requestBody = { required: true, content: { 'application/json': { schema: { type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string', example: 'pikachu' } } } } } }
          #swagger.responses[201] = { description: 'Snapshot ativo persistido', content: { 'application/json': { schema: { type: 'object', properties: { success: { type: 'boolean', example: true }, data: { $ref: '#/components/schemas/Capture' } } } } } }
          #swagger.responses[400] = { description: 'Nome ou body inválido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[401] = { description: 'Token ausente ou inválido' }
+         #swagger.responses[403] = { description: 'Treinador autenticado não corresponde ao alvo' }
          #swagger.responses[404] = { description: 'Treinador ou Pokémon não encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
          #swagger.responses[409] = { description: 'Nome duplicado, Pokémon já capturado ou limite de seis Capturas ativas atingido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
          #swagger.responses[500] = { description: 'Erro interno inesperado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
@@ -153,18 +190,22 @@ export function createTrainerRoutes(controller: TrainerController): Router {
 
   routes.patch(
     '/by-name/:trainerName/captures/by-name/:pokemonName/release',
+    ...protectedByName,
     validateRequest(releaseCaptureByNameParamsSchema, 'params'),
     validateRequest(emptyBodySchema, 'body'),
     (req, res) => {
       /* #swagger.path = '/api/v1/trainers/by-name/{trainerName}/captures/by-name/{pokemonName}/release'
          #swagger.tags = ['Treinadores']
          #swagger.summary = 'Liberar Captura pelo nome'
+         #swagger.security = [{ bearerAuth: [] }]
          #swagger.description = 'Marca a Captura como inativa sem exclusão física. A operação é idempotente: repeti-la devolve 200 e o mesmo snapshot inativo.'
          #swagger.parameters['trainerName'] = { in: 'path', required: true, type: 'string', example: 'Claudio', description: 'Nome normalizado do Treinador' }
          #swagger.parameters['pokemonName'] = { in: 'path', required: true, type: 'string', example: 'pikachu', description: 'Nome normalizado do Pokémon' }
          #swagger.requestBody = { required: false, content: { 'application/json': { schema: { type: 'object', additionalProperties: false, example: {} } } } }
          #swagger.responses[200] = { description: 'Captura preservada e inativa', content: { 'application/json': { schema: { type: 'object', properties: { success: { type: 'boolean', example: true }, data: { $ref: '#/components/schemas/Capture' } } } } } }
          #swagger.responses[400] = { description: 'Nome ou body inválido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[401] = { description: 'Token ausente ou inválido' }
+         #swagger.responses[403] = { description: 'Treinador autenticado não corresponde ao alvo' }
          #swagger.responses[404] = { description: 'Treinador ou Captura não encontrada', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
          #swagger.responses[500] = { description: 'Erro interno inesperado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
       */

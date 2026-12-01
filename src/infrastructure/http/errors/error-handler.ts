@@ -4,6 +4,18 @@ import { AppError } from '../../../domain/errors/app-error.js';
 import { isPrismaError, mapPrismaError } from './prisma-error-mapper.js';
 
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    error.status === 413
+  ) {
+    return res.status(413).json({
+      status: 'error',
+      message: 'Payload excede o limite permitido.',
+      details: [],
+    });
+  }
   if (error instanceof z.ZodError) {
     return res.status(400).json({
       status: 'error',

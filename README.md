@@ -5,6 +5,86 @@ Projeto desenvolvido para a disciplina **Tópicos Especiais em Engenharia de Sof
 **Aluno:** Claudio R Nunes  
 **Curso:** Ciência da Computação
 
+## Entrega 3 — Autenticação, RBAC e hardening HTTP
+
+A Entrega 3 adiciona cadastro autenticável, senha com bcrypt, JWT Bearer, refresh
+tokens persistidos somente por hash e autorização por papéis. O PostgreSQL continua
+como armazenamento de treinadores, capturas e sessões; os registros históricos sem
+senha permanecem sem acesso até que uma senha seja definida por processo próprio.
+
+### Pré-requisitos e configuração
+
+- Node.js 20 ou superior e PostgreSQL acessível;
+- dependências instaladas com `npm install`;
+- `.env` criado a partir de `.env.example`, com `DATABASE_URL` e um `JWT_SECRET`
+  aleatório de pelo menos 32 caracteres. Nunca versione nem compartilhe o `.env`.
+
+```powershell
+npx prisma validate
+npx prisma migrate status
+npm run dev
+```
+
+A API local usa a porta configurada em `PORT` (3333 por padrão); o Swagger UI fica
+em `/api/docs`.
+
+### Autenticação e rotas protegidas
+
+| Método | Rota | Acesso e finalidade |
+|---|---|---|
+| `POST` | `/api/v1/auth/register` | cria um treinador autenticável sempre como `USER` e emite access/refresh tokens |
+| `POST` | `/api/v1/auth/login` | autentica e emite um novo par de tokens |
+| `POST` | `/api/v1/me/team/catch` | requer Bearer; captura para a identidade do token |
+| `DELETE` | `/api/v1/me/team/:captureId` | requer Bearer; libera somente captura do próprio treinador |
+| `PATCH` | `/api/v1/trainers/:trainerId/role` | requer Bearer; aplica a política RBAC |
+
+Use o token de acesso sem registrá-lo em arquivos ou logs:
+
+```text
+Authorization: Bearer <access-token>
+```
+
+O papel enviado no cadastro é ignorado e o resultado é sempre `USER`. `GYM_LEADER`
+pode alterar papéis que não envolvam `ADMIN`; `ADMIN` pode efetuar alterações
+permitidas, mas ninguém pode alterar o próprio papel. A rota de papel consulta o
+papel atual no PostgreSQL, não confia apenas no claim presente em JWT antigo.
+
+As mutações legadas por ID/nome de treinador também exigem JWT e propriedade do
+treinador alvo. Consultas de catálogo e de times permanecem públicas conforme os
+contratos anteriores.
+
+Helmet, CORS restritivo (origem definida por `FRONTEND_URL`), limite global de
+requisições, limite mais rígido para autenticação e limite de payload de 10 KB são
+aplicados pela API. Refresh e logout não possuem endpoints nesta entrega.
+
+### Primeiro administrador: procedimento controlado
+
+Não existe promoção automática nem seed administrativo. Um operador autorizado deve:
+
+1. confirmar explicitamente o banco-alvo e localizar o treinador por UUID e e-mail;
+2. revisar com outra pessoa, quando possível, o UUID e o papel pretendido;
+3. executar uma atualização pontual, auditável e registrada fora de credenciais,
+   usando o UUID confirmado — nunca "o primeiro usuário" ou busca ampla por nome;
+4. confirmar o resultado pelo UUID, sem expor senha, token ou hash;
+5. registrar quem autorizou, data, banco e identificador do treinador.
+
+Essa operação não é acionada por rotas públicas, scripts automáticos ou pelo startup.
+
+### Testes
+
+```powershell
+npm test
+$env:RUN_DB_TESTS='1'; npm test
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+`RUN_DB_TESTS=1` usa o banco configurado e cria apenas fixtures identificadas por
+UUID; o `finally` remove primeiro as capturas e depois os treinadores da própria
+execução. Não execute-o contra um banco sem autorização para esses registros
+temporários. `npm run build` também regenera `swagger-output.json`.
+
 ## Entrega 2 — Persistência e Integrações
 
 A Entrega 2 adiciona persistência relacional com PostgreSQL e Prisma ORM, validação HTTP com Zod e integração opcional com a PokéAPI.
@@ -46,7 +126,8 @@ A Entrega 2 adiciona persistência relacional com PostgreSQL e Prisma ORM, valid
 
 As rotas transitórias por nome são preservadas por compatibilidade e reutilizam as mesmas regras de negócio das rotas oficiais por ID; elas não constituem uma política definitiva de autenticação. O nome do Treinador é único após `trim` e conversão para minúsculas. A mesma normalização é aplicada aos nomes recebidos nas rotas. Um Treinador também não pode possuir duas Capturas do mesmo Pokémon: a combinação persistida `trainerId + pokeApiId` é única, mesmo depois de `active` mudar para `false`.
 
-Na Entrega 3, todo caminho capaz de realizar operação protegida deverá ser autenticado, autorizado ou descontinuado. A identidade do capturador autenticado deverá ser vinculada ao JWT, conforme os requisitos acadêmicos. Esta observação é uma restrição de evolução: não há JWT, RBAC ou autenticação implementados nesta entrega.
+No estado histórico da Entrega 2, ainda não havia JWT, RBAC ou autenticação. O
+comportamento atual da Entrega 3 está documentado no início deste README.
 
 As respostas mantêm o formato `{ "success": true, "data": ... }`. Um histórico vazio retorna `data: []`; uma nova tentativa de Captura duplicada retorna `409`; treinador ou Pokémon inexistente retorna `404`; falha de acesso ou resposta inválida da PokéAPI retorna `503`.
 

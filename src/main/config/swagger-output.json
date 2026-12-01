@@ -3,7 +3,7 @@
   "info": {
     "version": "2.0.0",
     "title": "PokéManager API",
-    "description": "Entrega 2 atualizada: Pokédex via PokéAPI, Treinadores, Capturas, time ativo e liberação."
+    "description": "Pokédex, treinadores, capturas e autenticação JWT com RBAC."
   },
   "servers": [
     {
@@ -23,6 +23,14 @@
     {
       "name": "Treinadores",
       "description": "Cadastro, Capturas, time ativo e liberação"
+    },
+    {
+      "name": "Autenticação",
+      "description": "Registro e login com JWT"
+    },
+    {
+      "name": "Minha Equipe",
+      "description": "Operações autenticadas do treinador"
     }
   ],
   "paths": {
@@ -673,6 +681,12 @@
               }
             }
           },
+          "401": {
+            "description": "Token ausente ou inválido"
+          },
+          "403": {
+            "description": "Treinador autenticado não corresponde ao alvo"
+          },
           "404": {
             "description": "Treinador ou Pokémon não encontrado",
             "content": {
@@ -714,6 +728,11 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -861,6 +880,12 @@
               }
             }
           },
+          "401": {
+            "description": "Token ausente ou inválido"
+          },
+          "403": {
+            "description": "Treinador autenticado não corresponde ao alvo"
+          },
           "404": {
             "description": "Treinador ou Pokémon não encontrado",
             "content": {
@@ -902,6 +927,11 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1131,6 +1161,12 @@
               }
             }
           },
+          "401": {
+            "description": "Token ausente ou inválido"
+          },
+          "403": {
+            "description": "Treinador autenticado não corresponde ao alvo"
+          },
           "404": {
             "description": "Treinador ou Captura não encontrada",
             "content": {
@@ -1152,6 +1188,11 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": false,
           "content": {
@@ -1165,9 +1206,164 @@
           }
         }
       }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Cadastrar identidade autenticável",
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Treinador e tokens emitidos"
+          },
+          "400": {
+            "description": "Dados inválidos"
+          },
+          "409": {
+            "description": "E-mail ou nome já cadastrado"
+          },
+          "429": {
+            "description": "Muitas tentativas"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Autenticar e emitir tokens",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Tokens emitidos"
+          },
+          "401": {
+            "description": "Credenciais inválidas"
+          },
+          "429": {
+            "description": "Muitas tentativas"
+          }
+        }
+      }
+    },
+    "/api/v1/me/team/catch": {
+      "post": {
+        "tags": [
+          "Minha Equipe"
+        ],
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Captura criada para o treinador autenticado"
+          },
+          "401": {
+            "description": "Token ausente ou inválido"
+          },
+          "409": {
+            "description": "Duplicidade ou limite de seis capturas"
+          },
+          "429": {
+            "description": "Muitas requisições"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/team/{captureId}": {
+      "delete": {
+        "tags": [
+          "Minha Equipe"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "captureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Captura liberada pelo proprietário"
+          },
+          "401": {
+            "description": "Token ausente ou inválido"
+          },
+          "404": {
+            "description": "Captura inexistente ou não pertencente ao treinador"
+          },
+          "429": {
+            "description": "Muitas requisições"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/trainers/{trainerId}/role": {
+      "patch": {
+        "tags": [
+          "Treinadores"
+        ],
+        "summary": "Alterar papel de treinador",
+        "description": "",
+        "parameters": [
+          {
+            "name": "trainerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Papel atualizado conforme política RBAC"
+          },
+          "401": {
+            "description": "Token ausente ou inválido"
+          },
+          "403": {
+            "description": "Papel sem permissão ou autoalteração"
+          },
+          "404": {
+            "description": "Treinador inexistente"
+          },
+          "429": {
+            "description": "Muitas requisições"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
     "schemas": {
       "Pokemon": {
         "type": "object",

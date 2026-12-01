@@ -5,8 +5,7 @@ const doc = {
   info: {
     version: '2.0.0',
     title: 'PokéManager API',
-    description:
-      'Entrega 2 atualizada: Pokédex via PokéAPI, Treinadores, Capturas, time ativo e liberação.',
+    description: 'Pokédex, treinadores, capturas e autenticação JWT com RBAC.',
   },
   servers: [
     {
@@ -21,7 +20,21 @@ const doc = {
       name: 'Treinadores',
       description: 'Cadastro, Capturas, time ativo e liberação',
     },
+    { name: 'Autenticação', description: 'Registro e login com JWT' },
+    {
+      name: 'Minha Equipe',
+      description: 'Operações autenticadas do treinador',
+    },
   ],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+      },
+    },
+  },
   definitions: {
     Pokemon: {
       id: '550e8400-e29b-41d4-a716-446655440000',
@@ -112,6 +125,12 @@ const endpointsFiles = [
   path.resolve(__dirname, '../../infrastructure/http/routes/pokemon-routes.ts'),
   path.resolve(__dirname, '../../infrastructure/http/routes/pokedex-routes.ts'),
   path.resolve(__dirname, '../../infrastructure/http/routes/trainer-routes.ts'),
+  path.resolve(__dirname, '../../infrastructure/http/routes/auth-routes.ts'),
+  path.resolve(
+    __dirname,
+    '../../infrastructure/http/routes/authenticated-team-routes.ts',
+  ),
+  path.resolve(__dirname, '../../infrastructure/http/routes/role-routes.ts'),
 ];
 
 swaggerAutogen({ openapi: '3.0.0' })(outputFile, endpointsFiles, doc);
