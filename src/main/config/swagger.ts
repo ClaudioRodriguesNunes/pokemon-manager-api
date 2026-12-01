@@ -7,7 +7,10 @@ import swaggerUi from 'swagger-ui-express';
 const swaggerOutputPath = path.resolve(__dirname, 'swagger-output.json');
 
 const swaggerDocument = JSON.parse(readFileSync(swaggerOutputPath, 'utf-8'));
+const swaggerSetup = swaggerUi.setup(swaggerDocument);
 
 export function setupSwagger(app: Express): void {
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+  app.get('/api/docs', swaggerSetup);
+  app.use('/api/docs', swaggerUi.serve, swaggerSetup);
+  app.use('/api', swaggerUi.serve);
 }
