@@ -9,8 +9,8 @@ const doc = {
   },
   servers: [
     {
-      url: 'http://localhost:3333',
-      description: 'Servidor local da PokéManager API',
+      url: '/',
+      description: 'Origem atual da PokéManager API',
     },
   ],
   tags: [
