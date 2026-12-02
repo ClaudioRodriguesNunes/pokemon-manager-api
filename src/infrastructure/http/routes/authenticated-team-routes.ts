@@ -21,11 +21,17 @@ export function createAuthenticatedTeamRoutes(
     (req, res) => {
       /* #swagger.path = '/api/v1/me/team/catch'
          #swagger.tags = ['Minha Equipe']
+         #swagger.summary = 'Capturar Pokémon para a identidade autenticada'
+         #swagger.description = 'Cria uma captura para o treinador identificado pelo token Bearer. O corpo não aceita trainerId.'
          #swagger.security = [{ bearerAuth: [] }]
-         #swagger.responses[201] = { description: 'Captura criada para o treinador autenticado' }
-         #swagger.responses[401] = { description: 'Token ausente ou inválido' }
-         #swagger.responses[409] = { description: 'Duplicidade ou limite de seis capturas' }
-         #swagger.responses[429] = { description: 'Muitas requisições' }
+         #swagger.requestBody = { required: true, content: { 'application/json': { schema: { type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string', minLength: 1, example: 'pikachu' } } } } } }
+         #swagger.responses[201] = { description: 'Captura criada para o treinador autenticado', content: { 'application/json': { schema: { $ref: '#/components/schemas/CaptureSuccessResponse' } } } }
+         #swagger.responses[400] = { description: 'Body inválido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[401] = { description: 'Token ausente ou inválido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[404] = { description: 'Treinador ou Pokémon não encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[409] = { description: 'Pokémon já capturado ou limite de seis capturas ativas atingido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[429] = { description: 'Muitas requisições', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[503] = { description: 'PokéAPI indisponível, timeout ou resposta inválida', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
       */
       return controller.capture(req, res);
     },

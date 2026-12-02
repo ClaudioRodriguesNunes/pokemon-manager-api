@@ -12,10 +12,12 @@ export function createAuthRoutes(controller: AuthController): Router {
       /* #swagger.path = '/api/v1/auth/register'
          #swagger.tags = ['Autenticação']
          #swagger.summary = 'Cadastrar identidade autenticável'
-         #swagger.responses[201] = { description: 'Treinador e tokens emitidos' }
-         #swagger.responses[400] = { description: 'Dados inválidos' }
-         #swagger.responses[409] = { description: 'E-mail ou nome já cadastrado' }
-         #swagger.responses[429] = { description: 'Muitas tentativas' }
+         #swagger.description = 'Cria um treinador autenticável sempre com o papel USER e emite access e refresh tokens. Não envie role: qualquer valor recebido é ignorado.'
+         #swagger.requestBody = { required: true, content: { 'application/json': { schema: { type: 'object', required: ['name', 'age', 'city', 'email', 'password'], additionalProperties: false, properties: { name: { type: 'string', minLength: 1, example: 'Treinador Exemplo' }, age: { type: 'integer', minimum: 1, example: 22 }, city: { type: 'string', minLength: 1, example: 'Pallet' }, email: { type: 'string', format: 'email', example: 'treinador@example.test' }, password: { type: 'string', minLength: 8, maxLength: 128, format: 'password', example: 'senha-ficticia-com-8-caracteres' } } } } } }
+         #swagger.responses[201] = { description: 'Treinador USER e tokens emitidos', content: { 'application/json': { schema: { $ref: '#/components/schemas/AuthenticationSuccessResponse' } } } }
+         #swagger.responses[400] = { description: 'Dados inválidos', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[409] = { description: 'E-mail ou nome já cadastrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[429] = { description: 'Muitas tentativas', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
       */
       return controller.register(req, res);
     },
@@ -24,9 +26,12 @@ export function createAuthRoutes(controller: AuthController): Router {
     /* #swagger.path = '/api/v1/auth/login'
        #swagger.tags = ['Autenticação']
        #swagger.summary = 'Autenticar e emitir tokens'
-       #swagger.responses[200] = { description: 'Tokens emitidos' }
-       #swagger.responses[401] = { description: 'Credenciais inválidas' }
-       #swagger.responses[429] = { description: 'Muitas tentativas' }
+       #swagger.description = 'Autentica um treinador com e-mail e senha e emite um novo access token e refresh token.'
+       #swagger.requestBody = { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email', 'password'], additionalProperties: false, properties: { email: { type: 'string', format: 'email', example: 'treinador@example.test' }, password: { type: 'string', minLength: 8, maxLength: 128, format: 'password', example: 'senha-ficticia-com-8-caracteres' } } } } } }
+       #swagger.responses[200] = { description: 'Tokens emitidos', content: { 'application/json': { schema: { $ref: '#/components/schemas/AuthenticationSuccessResponse' } } } }
+       #swagger.responses[400] = { description: 'Dados inválidos', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+       #swagger.responses[401] = { description: 'Credenciais inválidas', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+       #swagger.responses[429] = { description: 'Muitas tentativas', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     */
     return controller.login(req, res);
   });

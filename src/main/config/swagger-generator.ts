@@ -112,6 +112,41 @@ const doc = {
       city: 'Cerulean',
       email: 'misty@example.com',
     },
+    RegisterTrainerDTO: {
+      name: 'Treinador Exemplo',
+      age: 22,
+      city: 'Pallet',
+      email: 'treinador@example.test',
+      password: 'senha-ficticia-com-8-caracteres',
+    },
+    LoginDTO: {
+      email: 'treinador@example.test',
+      password: 'senha-ficticia-com-8-caracteres',
+    },
+    CapturePokemonDTO: {
+      name: 'pikachu',
+    },
+    AuthenticatedTrainer: {
+      id: '123e4567-e89b-42d3-a456-426614174000',
+      name: 'Misty',
+      age: 16,
+      city: 'Cerulean',
+      email: 'misty@example.com',
+      role: 'USER',
+    },
+    AuthenticationResult: {
+      trainer: { $ref: '#/components/schemas/AuthenticatedTrainer' },
+      accessToken: 'access-token-gerado-em-tempo-de-execucao',
+      refreshToken: 'refresh-token-gerado-em-tempo-de-execucao',
+    },
+    AuthenticationSuccessResponse: {
+      success: true,
+      data: { $ref: '#/components/schemas/AuthenticationResult' },
+    },
+    CaptureSuccessResponse: {
+      success: true,
+      data: { $ref: '#/components/schemas/Capture' },
+    },
     ErrorResponse: {
       status: 'error',
       message: 'Dados de entrada inválidos.',
