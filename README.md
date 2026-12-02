@@ -12,7 +12,7 @@ A versão de demonstração acadêmica está publicada em HTTPS:
 - **API:** https://pokemon-manager-api-7vgx.onrender.com
 - **Swagger UI:** https://pokemon-manager-api-7vgx.onrender.com/api/docs
 - **Health check:** https://pokemon-manager-api-7vgx.onrender.com/health
-- **CI:** [GitHub Actions — CI #3](https://github.com/ClaudioRodriguesNunes/pokemon-manager-api/actions/runs/46732635514)
+- **CI:** [GitHub Actions — CI #5](https://github.com/ClaudioRodriguesNunes/pokemon-manager-api/actions/runs/46886320075)
 
 A API é hospedada como Web Service Docker no Render e usa PostgreSQL no Neon.
 As migrations Prisma são aplicadas separadamente do processo da API; o runtime usa
@@ -36,9 +36,9 @@ Nenhuma URL de conexão, senha, token ou segredo é versionado.
   latência à primeira requisição.
 - O ambiente é destinado a demonstração acadêmica, usa dados fictícios e não deve
   receber dados pessoais ou cargas de produção.
-- A PokéAPI externa permanece desabilitada na configuração final
-  (`USE_EXTERNAL_API=false`); os testes de regra de seis foram executados de forma
-  controlada enquanto ela esteve temporariamente habilitada.
+- `USE_EXTERNAL_API=false` seleciona o gateway em memória somente para o cadastro
+  no catálogo local (`/api/v1/pokemons`). As consultas da Pokédex e as capturas
+  de equipe continuam utilizando a PokéAPI externa.
 
 ### Tecnologias e arquitetura
 
@@ -233,7 +233,7 @@ somente registros temporários identificáveis e autorização prévia.
 | ----------------- | ------------------------------------------ | ---------------------------------------- |
 | Local tradicional | `pokemon_manager_dev` histórico            | `.env` local, preservado                 |
 | Docker Compose    | `pokemon_manager_compose` no volume Docker | arquivo externo passado com `--env-file` |
-| Produção cloud    | Ainda não configurado                      | fora do escopo desta missão              |
+| Produção cloud    | PostgreSQL gerenciado no Neon             | variáveis de ambiente no Render          |
 
 ## Entrega 2 — Persistência e Integrações
 
@@ -249,7 +249,7 @@ A Entrega 2 adiciona persistência relacional com PostgreSQL e Prisma ORM, valid
 - validação de body, UUID e filtro por tipo com Zod;
 - gateway Axios para a PokéAPI, com timeout de 3 segundos;
 - gateway em memória com Pikachu, Charmander e Bulbasaur;
-- `USE_EXTERNAL_API=false` seleciona o gateway em memória. Essa opção evita a PokéAPI, mas o armazenamento continua sendo PostgreSQL via Prisma.
+- `USE_EXTERNAL_API=false` seleciona o gateway em memória apenas para o cadastro no catálogo local. As consultas da Pokédex e as capturas de equipe utilizam a PokéAPI independentemente dessa variável; o armazenamento do catálogo permanece PostgreSQL via Prisma.
 
 ### Contratos HTTP — Entrega 2
 
@@ -292,7 +292,7 @@ curl.exe -i -X PATCH http://localhost:3333/api/v1/trainers/by-name/Claudio/captu
 curl.exe -i -X PATCH http://localhost:3333/api/v1/trainers/by-name/Claudio/captures/by-name/pikachu/release
 ```
 
-O snapshot completo retornado pela PokéAPI é preservado no histórico após a liberação. O limite de seis Capturas ativas permanece válido. O PostgreSQL continua sendo acessado por Prisma ORM, os corpos, parâmetros e queries são validados com Zod, e `USE_EXTERNAL_API=false` mantém o gateway offline disponível sem alterar o armazenamento Prisma.
+O snapshot completo retornado pela PokéAPI é preservado no histórico após a liberação. O limite de seis Capturas ativas permanece válido. O PostgreSQL continua sendo acessado por Prisma ORM, os corpos, parâmetros e queries são validados com Zod, e `USE_EXTERNAL_API=false` mantém o gateway offline do catálogo local disponível sem alterar o armazenamento Prisma.
 
 ### Erros HTTP
 
