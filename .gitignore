@@ -7,3 +7,7 @@ compose.env
 coverage/
 *.log
 /Topicos Especiais ES2/
+
+# Logs temporários de validação e auditoria
+P03-LOGS-*/
+P04-LOGS-*/
