@@ -47,17 +47,14 @@ export class PrismaPokemonCaptureRepository implements IPokemonCaptureRepository
             });
             if (!trainer) throw new TrainerNotFoundError();
 
-            const existingCapture = await transaction.pokemonCapture.findUnique(
-              {
-                where: {
-                  trainerId_pokeApiId: {
-                    trainerId: input.trainerId,
-                    pokeApiId: input.pokeApiId,
-                  },
-                },
-                select: { id: true },
+            const existingCapture = await transaction.pokemonCapture.findFirst({
+              where: {
+                trainerId: input.trainerId,
+                pokeApiId: input.pokeApiId,
+                active: true,
               },
-            );
+              select: { id: true },
+            });
             if (existingCapture) throw new DuplicateCaptureError();
 
             const activeCaptures = await transaction.pokemonCapture.count({

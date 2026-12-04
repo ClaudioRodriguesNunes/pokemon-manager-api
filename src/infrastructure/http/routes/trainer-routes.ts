@@ -101,7 +101,7 @@ export function createTrainerRoutes(
          #swagger.responses[401] = { description: 'Token ausente ou inválido' }
          #swagger.responses[403] = { description: 'Treinador autenticado não corresponde ao alvo' }
          #swagger.responses[404] = { description: 'Treinador ou Pokémon não encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
-         #swagger.responses[409] = { description: 'Pokémon já capturado ou limite de seis Capturas ativas atingido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[409] = { description: 'Já existe uma Captura ativa da espécie ou o limite de seis Capturas ativas foi atingido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
          #swagger.responses[500] = { description: 'Erro interno inesperado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
          #swagger.responses[503] = { description: 'PokéAPI indisponível, timeout ou resposta inválida', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
       */
@@ -136,7 +136,7 @@ export function createTrainerRoutes(
          #swagger.tags = ['Treinadores']
          #swagger.summary = 'Capturar Pokémon pelo nome do Treinador'
          #swagger.security = [{ bearerAuth: [] }]
-         #swagger.description = 'Os nomes do Treinador e do Pokémon são aparados e comparados sem diferenciar maiúsculas/minúsculas. O snapshot completo da PokéAPI é persistido. Um Treinador pode ter no máximo seis Capturas ativas e não pode capturar o mesmo Pokémon duas vezes, mesmo após liberação.'
+         #swagger.description = 'Os nomes do Treinador e do Pokémon são aparados e comparados sem diferenciar maiúsculas/minúsculas. O snapshot completo da PokéAPI é persistido. Um Treinador pode ter no máximo seis Capturas ativas e não pode manter duas Capturas ativas da mesma espécie; após liberação, a espécie pode ser recapturada como novo registro histórico.'
          #swagger.parameters['trainerName'] = { in: 'path', required: true, type: 'string', example: 'Claudio', description: 'Nome normalizado do Treinador; espaços podem ser codificados na URL' }
          #swagger.requestBody = { required: true, content: { 'application/json': { schema: { type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string', example: 'pikachu' } } } } } }
          #swagger.responses[201] = { description: 'Snapshot ativo persistido', content: { 'application/json': { schema: { type: 'object', properties: { success: { type: 'boolean', example: true }, data: { $ref: '#/components/schemas/Capture' } } } } } }
@@ -144,7 +144,7 @@ export function createTrainerRoutes(
          #swagger.responses[401] = { description: 'Token ausente ou inválido' }
          #swagger.responses[403] = { description: 'Treinador autenticado não corresponde ao alvo' }
          #swagger.responses[404] = { description: 'Treinador ou Pokémon não encontrado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
-         #swagger.responses[409] = { description: 'Nome duplicado, Pokémon já capturado ou limite de seis Capturas ativas atingido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+         #swagger.responses[409] = { description: 'Nome duplicado, espécie com Captura ativa ou limite de seis Capturas ativas atingido', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
          #swagger.responses[500] = { description: 'Erro interno inesperado', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
          #swagger.responses[503] = { description: 'PokéAPI indisponível, timeout ou resposta inválida', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
       */
@@ -198,7 +198,7 @@ export function createTrainerRoutes(
          #swagger.tags = ['Treinadores']
          #swagger.summary = 'Liberar Captura pelo nome'
          #swagger.security = [{ bearerAuth: [] }]
-         #swagger.description = 'Marca a Captura como inativa sem exclusão física. A operação é idempotente: repeti-la devolve 200 e o mesmo snapshot inativo.'
+         #swagger.description = 'Marca a Captura ativa como inativa sem exclusão física. A operação é idempotente: sem Captura ativa, devolve 200 com o registro histórico de menor UUID para a espécie.'
          #swagger.parameters['trainerName'] = { in: 'path', required: true, type: 'string', example: 'Claudio', description: 'Nome normalizado do Treinador' }
          #swagger.parameters['pokemonName'] = { in: 'path', required: true, type: 'string', example: 'pikachu', description: 'Nome normalizado do Pokémon' }
          #swagger.requestBody = { required: false, content: { 'application/json': { schema: { type: 'object', additionalProperties: false, example: {} } } } }

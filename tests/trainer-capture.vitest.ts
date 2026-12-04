@@ -219,7 +219,7 @@ it('does not persist a capture when the external gateway fails', async () => {
   assert.equal(captures.captures.length, 0);
 });
 
-it('rejects a duplicate capture even after the previous capture is released', async () => {
+it('rejects an active duplicate and permits a distinct recapture after release', async () => {
   const trainers = new FakeTrainerRepository();
   const captures = new FakeCaptureRepository();
   const trainer = await createTrainer(trainers);
@@ -239,11 +239,22 @@ it('rejects a duplicate capture even after the previous capture is released', as
       error instanceof DuplicateCaptureError && error.statusCode === 409,
   );
   first.release();
-  await assert.rejects(
-    () => action.execute({ trainerId: trainer.id, pokemonName: 'pikachu' }),
-    DuplicateCaptureError,
+  const recapture = await action.execute({
+    trainerId: trainer.id,
+    pokemonName: 'pikachu',
+  });
+  assert.notEqual(recapture.id, first.id);
+  assert.deepEqual(
+    captures.captures.map((capture) => [capture.id, capture.active]),
+    [
+      [first.id, false],
+      [recapture.id, true],
+    ],
   );
-  assert.equal(captures.captures.length, 1);
+  const team = await new GetActiveTeamUseCase(trainers, captures).execute(
+    trainer.id,
+  );
+  assert.deepEqual(team.map((capture) => capture.id), [recapture.id]);
 });
 
 it('preserves the six active capture limit for distinct Pokémon', async () => {
@@ -382,6 +393,36 @@ it('releases an owned capture while preserving its snapshot', async () => {
 
   assert.equal(released.active, false);
   assert.deepEqual(released.toJSON(), { ...before, active: false });
+});
+
+it('releases the active capture by name and returns the smallest historical UUID when repeated', async () => {
+  const trainers = new FakeTrainerRepository();
+  const captures = new FakeCaptureRepository();
+  const trainer = await createTrainer(trainers);
+  const first = await captures.createIfCapacity({
+    trainerId: trainer.id,
+    ...pikachu,
+  });
+  first.release();
+  const second = await captures.createIfCapacity({
+    trainerId: trainer.id,
+    ...pikachu,
+  });
+  const release = new ReleasePokemonCaptureUseCase(captures, trainers);
+
+  const releasedActive = await release.execute({
+    trainerName: trainer.name,
+    pokemonName: pikachu.name,
+  });
+  assert.equal(releasedActive.id, second.id);
+  assert.equal(second.active, false);
+
+  const repeated = await release.execute({
+    trainerName: trainer.name,
+    pokemonName: pikachu.name,
+  });
+  assert.equal(repeated.id, first.id);
+  assert.equal(repeated.active, false);
 });
 
 it('does not allow a trainer to release another trainer capture', async () => {

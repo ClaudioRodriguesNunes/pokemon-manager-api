@@ -698,7 +698,7 @@
             }
           },
           "409": {
-            "description": "Pokémon já capturado ou limite de seis Capturas ativas atingido",
+            "description": "Já existe uma Captura ativa da espécie ou o limite de seis Capturas ativas foi atingido",
             "content": {
               "application/json": {
                 "schema": {
@@ -837,7 +837,7 @@
           "Treinadores"
         ],
         "summary": "Capturar Pokémon pelo nome do Treinador",
-        "description": "Os nomes do Treinador e do Pokémon são aparados e comparados sem diferenciar maiúsculas/minúsculas. O snapshot completo da PokéAPI é persistido. Um Treinador pode ter no máximo seis Capturas ativas e não pode capturar o mesmo Pokémon duas vezes, mesmo após liberação.",
+        "description": "Os nomes do Treinador e do Pokémon são aparados e comparados sem diferenciar maiúsculas/minúsculas. O snapshot completo da PokéAPI é persistido. Um Treinador pode ter no máximo seis Capturas ativas e não pode manter duas Capturas ativas da mesma espécie; após liberação, a espécie pode ser recapturada como novo registro histórico.",
         "parameters": [
           {
             "name": "trainerName",
@@ -897,7 +897,7 @@
             }
           },
           "409": {
-            "description": "Nome duplicado, Pokémon já capturado ou limite de seis Capturas ativas atingido",
+            "description": "Nome duplicado, espécie com Captura ativa ou limite de seis Capturas ativas atingido",
             "content": {
               "application/json": {
                 "schema": {
@@ -1108,7 +1108,7 @@
           "Treinadores"
         ],
         "summary": "Liberar Captura pelo nome",
-        "description": "Marca a Captura como inativa sem exclusão física. A operação é idempotente: repeti-la devolve 200 e o mesmo snapshot inativo.",
+        "description": "Marca a Captura ativa como inativa sem exclusão física. A operação é idempotente: sem Captura ativa, devolve 200 com o registro histórico de menor UUID para a espécie.",
         "parameters": [
           {
             "name": "trainerName",
@@ -1434,7 +1434,7 @@
             }
           },
           "409": {
-            "description": "Pokémon já capturado ou limite de seis capturas ativas atingido",
+            "description": "Já existe uma captura ativa da espécie ou o limite de seis capturas ativas foi atingido",
             "content": {
               "application/json": {
                 "schema": {

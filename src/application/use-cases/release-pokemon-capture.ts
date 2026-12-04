@@ -30,12 +30,17 @@ export class ReleasePokemonCaptureUseCase {
       const captures = await this.captureRepository.findAllByTrainerId(
         trainer.id,
       );
-      capture =
-        captures.find(
+      const matchingCaptures = captures
+        .filter(
           (item) =>
             normalizeName(item.name) ===
             normalizeName(input.pokemonName as string),
-        ) ?? null;
+        )
+        .sort((left, right) => left.id.localeCompare(right.id));
+      capture =
+        matchingCaptures.find((item) => item.active) ??
+        matchingCaptures[0] ??
+        null;
     } else {
       capture = input.captureId
         ? await this.captureRepository.findById(input.captureId)

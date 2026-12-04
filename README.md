@@ -274,7 +274,7 @@ A Entrega 2 adiciona persistência relacional com PostgreSQL e Prisma ORM, valid
 | Existente                   | `PUT`    | `/api/v1/pokemons/:id`                                                        | atualizar Pokémon do catálogo local                        |
 | Existente                   | `DELETE` | `/api/v1/pokemons/:id`                                                        | excluir Pokémon do catálogo local                          |
 
-As rotas transitórias por nome são preservadas por compatibilidade e reutilizam as mesmas regras de negócio das rotas oficiais por ID; elas não constituem uma política definitiva de autenticação. O nome do Treinador é único após `trim` e conversão para minúsculas. A mesma normalização é aplicada aos nomes recebidos nas rotas. Um Treinador também não pode possuir duas Capturas do mesmo Pokémon: a combinação persistida `trainerId + pokeApiId` é única, mesmo depois de `active` mudar para `false`.
+As rotas transitórias por nome são preservadas por compatibilidade e reutilizam as mesmas regras de negócio das rotas oficiais por ID; elas não constituem uma política definitiva de autenticação. O nome do Treinador é único após `trim` e conversão para minúsculas. A mesma normalização é aplicada aos nomes recebidos nas rotas. Um Treinador não pode possuir duas Capturas **ativas** da mesma espécie: a unicidade no PostgreSQL é parcial para `trainerId + pokeApiId` quando `active = true`. Ao liberar uma Captura, o registro histórico é preservado e a espécie pode ser recapturada em novo UUID; a equipe exibe somente os registros ativos. Como o Prisma 6.19.3 não representa esse predicado no schema, o índice é mantido em migration SQL personalizada; não use sincronização automática para removê-lo e revise qualquer aviso de drift.
 
 No estado histórico da Entrega 2, ainda não havia JWT, RBAC ou autenticação. O
 comportamento atual da Entrega 3 está documentado no início deste README.
@@ -292,7 +292,7 @@ curl.exe -i -X PATCH http://localhost:3333/api/v1/trainers/by-name/Claudio/captu
 curl.exe -i -X PATCH http://localhost:3333/api/v1/trainers/by-name/Claudio/captures/by-name/pikachu/release
 ```
 
-O snapshot completo retornado pela PokéAPI é preservado no histórico após a liberação. O limite de seis Capturas ativas permanece válido. O PostgreSQL continua sendo acessado por Prisma ORM, os corpos, parâmetros e queries são validados com Zod, e `USE_EXTERNAL_API=false` mantém o gateway offline disponível sem alterar o armazenamento Prisma.
+O snapshot completo retornado pela PokéAPI é preservado no histórico após a liberação. A mesma espécie pode ser recapturada após estar inativa, gerando novo registro e UUID; enquanto estiver ativa, a nova tentativa retorna conflito. O limite de seis Capturas ativas permanece válido e a equipe mostra somente Capturas ativas. Na rota legada de liberação por nome, uma Captura ativa é priorizada; sem uma ativa, a resposta idempotente retorna o registro histórico de menor UUID. O PostgreSQL continua sendo acessado por Prisma ORM, os corpos, parâmetros e queries são validados com Zod, e `USE_EXTERNAL_API=false` mantém o gateway offline disponível sem alterar o armazenamento Prisma.
 
 ### Erros HTTP
 

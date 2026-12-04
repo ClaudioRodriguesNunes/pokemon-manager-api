@@ -36,6 +36,7 @@ import { InMemoryPokemonGateway } from '../src/infrastructure/gateways/in-memory
 import { PokedexController } from '../src/infrastructure/http/controllers/pokedex-controller.js';
 import { PokemonController } from '../src/infrastructure/http/controllers/pokemon-controller.js';
 import { TrainerController } from '../src/infrastructure/http/controllers/trainer-controller.js';
+import { mapPrismaError } from '../src/infrastructure/http/errors/prisma-error-mapper.js';
 import { createApp } from '../src/main/app.js';
 
 const pikachu: PokeApiPokemonData = {
@@ -653,5 +654,60 @@ test('release by trainer and Pokémon names is idempotent and preserves the snap
   assert.equal(
     (await request(path, json('PATCH', { active: true }))).status,
     400,
+  );
+});
+
+test('release by name chooses the active recapture, then the smallest historical UUID', async () => {
+  const suffix = randomUUID().slice(0, 8);
+  const createdTrainer = await request(
+    '/api/v1/trainers',
+    json('POST', {
+      name: `Recapture ${suffix}`,
+      age: 20,
+      city: 'Pallet',
+      email: `recapture-${suffix}@example.test`,
+    }),
+  );
+  assert.equal(createdTrainer.status, 201);
+  const trainer = createdTrainer.body.data as Trainer;
+  const capturePath = `/api/v1/trainers/by-name/${encodeURIComponent(trainer.name)}/captures`;
+  const releasePath = `${capturePath}/by-name/pikachu/release`;
+
+  const first = await request(capturePath, json('POST', { name: 'pikachu' }));
+  assert.equal(first.status, 201);
+  assert.equal((await request(releasePath, json('PATCH', {}))).status, 200);
+
+  const second = await request(capturePath, json('POST', { name: 'pikachu' }));
+  assert.equal(second.status, 201);
+  assert.notEqual(second.body.data.id, first.body.data.id);
+
+  const releasesActive = await request(releasePath, json('PATCH', {}));
+  assert.equal(releasesActive.status, 200);
+  assert.equal(releasesActive.body.data.id, second.body.data.id);
+  assert.equal(releasesActive.body.data.active, false);
+
+  const repeated = await request(releasePath, json('PATCH', {}));
+  assert.equal(repeated.status, 200);
+  assert.equal(
+    repeated.body.data.id,
+    [first.body.data.id, second.body.data.id].sort()[0],
+  );
+  const history = await request(capturePath);
+  assert.equal(history.status, 200);
+  assert.equal(history.body.data.length, 2);
+  assert.ok(history.body.data.every((capture: PokemonCapture) => !capture.active));
+});
+
+test('maps the partial active-capture index conflict to HTTP 409 domain error', () => {
+  const error = new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+    code: 'P2002',
+    clientVersion: 'test',
+    meta: { target: 'captures_trainerId_pokeApiId_active_key' },
+  });
+  const mapped = mapPrismaError(error);
+  assert.equal(mapped?.statusCode, 409);
+  assert.equal(
+    mapped?.message,
+    'Treinador já possui uma captura ativa deste Pokémon.',
   );
 });

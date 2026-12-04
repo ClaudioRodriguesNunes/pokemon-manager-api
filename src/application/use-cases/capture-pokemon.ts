@@ -28,8 +28,12 @@ export class CapturePokemonUseCase {
     const pokemon = await this.pokeApiGateway.findByName(input.pokemonName);
     if (!pokemon) throw new PokemonNotFoundError();
 
-    const history = await this.captureRepository.findAllByTrainerId(trainer.id);
-    if (history.some((capture) => capture.pokeApiId === pokemon.pokeApiId)) {
+    const activeCaptures = await this.captureRepository.findActiveByTrainerId(
+      trainer.id,
+    );
+    if (
+      activeCaptures.some((capture) => capture.pokeApiId === pokemon.pokeApiId)
+    ) {
       throw new DuplicateCaptureError();
     }
 

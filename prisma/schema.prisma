@@ -77,6 +77,5 @@ model PokemonCapture {
   trainer        Trainer  @relation(fields: [trainerId], references: [id], onDelete: Restrict)
 
   @@index([trainerId, active])
-  @@unique([trainerId, pokeApiId])
   @@map("captures")
 }

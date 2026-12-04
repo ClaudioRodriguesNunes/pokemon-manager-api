@@ -156,7 +156,7 @@ integrationTest(
             trainerId: trainer.id,
             pokemonName: pokemon.name,
           }),
-        /Treinador já possui ou já possuiu este Pokémon/,
+        /Treinador já possui uma captura ativa deste Pokémon/,
       );
 
       const team = await new GetActiveTeamUseCase(trainers, captures).execute(
@@ -172,6 +172,27 @@ integrationTest(
       });
       assert.equal(released.active, false);
       assert.equal((await captures.findById(first.id))?.active, false);
+
+      const recapture = await capturePokemon.execute({
+        trainerId: trainer.id,
+        pokemonName: pokemon.name,
+      });
+      assert.notEqual(recapture.id, first.id);
+      assert.equal(recapture.active, true);
+      const recaptureHistory = await captures.findAllByTrainerId(trainer.id);
+      const sameSpeciesHistory = recaptureHistory.filter(
+        (capture) => capture.pokeApiId === pokemon.pokeApiId,
+      );
+      assert.equal(sameSpeciesHistory.length, 2);
+      assert.equal(
+        sameSpeciesHistory.find((capture) => capture.id === first.id)?.active,
+        false,
+      );
+      assert.equal(
+        sameSpeciesHistory.find((capture) => capture.id === recapture.id)
+          ?.active,
+        true,
+      );
 
       const releasedAgain = await release.execute({
         trainerId: trainer.id,
@@ -208,6 +229,35 @@ integrationTest(
         },
       );
 
+      const sameSpeciesConcurrently = await Promise.allSettled([
+        capturePokemon.execute({
+          trainerId: otherTrainer.id,
+          pokemonName: 'parallel-species',
+        }),
+        capturePokemon.execute({
+          trainerId: otherTrainer.id,
+          pokemonName: 'parallel-species',
+        }),
+      ]);
+      assert.equal(
+        sameSpeciesConcurrently.filter((result) => result.status === 'fulfilled')
+          .length,
+        1,
+      );
+      const parallelPokemon = await new StubPokeApiGateway().findByName(
+        'parallel-species',
+      );
+      assert.equal(
+        await prisma.pokemonCapture.count({
+          where: {
+            trainerId: otherTrainer.id,
+            pokeApiId: parallelPokemon.pokeApiId,
+            active: true,
+          },
+        }),
+        1,
+      );
+
       await assert.rejects(
         () =>
           release.execute({
@@ -217,6 +267,11 @@ integrationTest(
         CaptureNotFoundError,
       );
 
+      const releasedForCapacity = await release.execute({
+        trainerId: trainer.id,
+        captureId: team[1].id,
+      });
+      assert.equal(releasedForCapacity.active, false);
       const replacement = await capturePokemon.execute({
         trainerId: trainer.id,
         pokemonName: 'starmie-replacement',

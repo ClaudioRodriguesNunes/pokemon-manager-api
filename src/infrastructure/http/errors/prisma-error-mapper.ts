@@ -30,10 +30,14 @@ export function mapPrismaError(error: unknown): AppError | null {
     ) {
       return new DuplicateTrainerNameError();
     }
-    if (
-      fields.some((field) => field.toLowerCase().includes('trainerid')) &&
-      fields.some((field) => field.toLowerCase().includes('pokeapiid'))
-    ) {
+    const normalizedTarget = fields.join(',').toLowerCase();
+    const isActiveCaptureUniqueIndex = normalizedTarget.includes(
+      'captures_trainerid_pokeapiid_active_key',
+    );
+    const isCaptureColumns =
+      normalizedTarget.includes('trainerid') &&
+      normalizedTarget.includes('pokeapiid');
+    if (isActiveCaptureUniqueIndex || isCaptureColumns) {
       return new DuplicateCaptureError();
     }
   }
